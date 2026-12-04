@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GariFix</title>
+<script>try{var t=localStorage.getItem("gf-theme-v2");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, trustworthy, quick — a stressed driver at night must get help in 3 taps.
+   IDEA: a real ride-hailing-style service app, but for car help in Thika.
+   PICTURE: the live request card and status steps are the hero of every screen.
+   COLOUR+TYPE: Luminous Blue brand, Energy Orange for urgent actions; Inter Tight titles, Inter body.
+   LAYOUT: phone-width column, white cards on soft grey, black pill nav. */
+:root{color-scheme:light dark;--bg:light-dark(#F2F3F5,#0E1116);--card:light-dark(#FFFFFF,#181B22);--ink:light-dark(#0E1116,#F2F3F5);--mut:light-dark(#5F6672,#A0A7B3);--line:light-dark(#E6E8EC,#272B34);--blue:light-dark(#2340D0,#8A9DFF);--bluebg:#2340D0;--onp:#FFFFFF;--tint:light-dark(#E9EDFC,#1C2452);--or:#F46A25;--nv:#0B1A5E;--logo:light-dark(#2340D0,#FFFFFF);--ok:light-dark(#127A3E,#5BD48A);--okbg:light-dark(#E3F5EA,#123222);--warn:light-dark(#9A4A08,#F5B26B);--warnbg:light-dark(#FDEEDD,#3A2410);--nav:#0E1116}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.t{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="blue">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="lg" viewBox="0 0 2148 732"><path d="M1181.5 251.8 L1180.8 252.5 L1180.8 326.0 L1181.0 326.2 L1181.0 348.5 L1180.8 348.8 L1180.8 361.2 L1181.0 361.5 L1181.0 373.8 L1180.8 374.0 L1180.8 458.8 L1181.0 459.0 L1181.0 467.5 L1180.8 467.8 L1180.8 495.5 L1181.0 495.8 L1181.0 501.5 L1180.8 501.8 L1180.8 531.2 L1181.0 531.5 L1181.0 534.2 L1180.8 534.5 L1180.8 546.5 L1181.0 546.8 L1180.8 562.0 L1181.0 562.2 L1180.8 563.0 L1181.0 563.8 L1181.5 564.0 L1187.0 564.0 L1187.2 564.2 L1216.2 564.2 L1216.5 564.5 L1278.5 564.5 L1278.8 564.2 L1284.5 564.2 L1285.0 563.8 L1285.0 465.5 L1285.2 465.2 L1285.2 458.0 L1285.0 457.8 L1285.0 317.5 L1285.2 317.2 L1285.0 252.2 L1284.2 251.5 L1234.0 251.5 L1233.8 251.8 L1186.5 251.5 L1186.2 251.8ZM1161.0 249.0 L1157.2 248.0 L1147.2 247.0 L1129.2 247.2 L1123.2 248.0 L1118.2 249.2 L1112.8 250.0 L1107.8 251.2 L1106.5 252.0 L1105.8 252.0 L1103.8 253.0 L1100.2 254.0 L1093.0 257.2 L1088.8 259.8 L1083.5 262.2 L1077.5 266.2 L1070.5 272.8 L1067.5 275.0 L1062.0 280.5 L1057.0 286.5 L1054.0 290.8 L1053.2 291.2 L1052.2 290.8 L1052.0 289.5 L1052.2 251.2 L1051.8 250.5 L1051.0 250.2 L1050.5 250.5 L977.5 250.2 L977.2 250.5 L953.2 250.8 L952.8 251.2 L952.8 481.2 L952.5 481.5 L952.8 481.8 L952.8 563.2 L953.2 563.8 L1055.0 563.5 L1055.5 562.8 L1055.5 553.0 L1055.8 552.8 L1055.8 410.2 L1056.0 410.0 L1056.0 405.8 L1057.0 396.2 L1059.8 384.5 L1062.8 376.5 L1064.8 372.5 L1073.0 360.0 L1079.8 353.0 L1082.8 350.5 L1090.0 345.2 L1094.8 342.5 L1108.8 337.2 L1117.5 335.5 L1124.2 334.8 L1139.2 334.8 L1139.5 335.0 L1152.8 336.0 L1154.8 336.5 L1157.2 336.5 L1160.5 337.2 L1161.2 337.0 L1161.5 336.2 L1161.2 335.2 L1161.2 328.0 L1161.5 327.8 L1161.5 253.0ZM611.0 302.5 L601.5 315.0 L594.0 326.8 L587.0 340.5 L584.8 346.8 L582.2 352.2 L582.0 353.8 L579.0 361.5 L576.0 374.2 L575.2 376.2 L573.2 388.0 L572.8 397.5 L572.2 400.0 L572.2 404.2 L572.0 404.5 L572.2 422.5 L572.8 424.8 L573.0 431.2 L573.8 435.0 L574.0 439.0 L578.2 459.2 L581.2 468.5 L583.0 471.8 L585.2 478.0 L593.5 494.8 L596.2 499.2 L601.5 506.8 L609.8 517.5 L620.8 528.8 L627.2 534.8 L634.5 540.0 L638.0 543.0 L647.8 549.5 L666.8 559.0 L672.8 561.0 L674.0 561.8 L694.8 567.8 L706.8 569.8 L714.0 570.5 L721.5 570.8 L721.8 571.0 L736.0 571.0 L736.2 570.8 L740.2 570.8 L747.2 570.0 L759.0 568.0 L766.0 566.2 L775.0 563.0 L776.5 562.8 L783.2 560.0 L800.2 551.5 L812.0 543.5 L823.0 533.5 L829.2 527.2 L830.2 525.5 L831.5 524.8 L832.2 525.8 L832.0 527.8 L832.2 528.0 L832.2 536.0 L832.5 536.2 L832.5 563.0 L833.0 563.5 L838.5 563.8 L838.8 563.5 L877.5 563.8 L877.8 563.5 L926.0 563.5 L930.0 563.0 L930.2 562.5 L930.2 518.5 L930.0 518.2 L930.2 251.8 L930.0 251.2 L926.5 250.8 L917.2 250.8 L917.0 250.5 L834.0 250.5 L833.0 251.2 L832.8 253.8 L832.5 285.8 L831.8 286.5 L830.5 285.5 L828.8 283.0 L821.2 275.8 L815.0 270.5 L804.8 263.2 L799.5 260.2 L790.8 256.0 L778.5 251.2 L777.5 251.2 L768.2 248.5 L762.5 247.5 L761.2 247.0 L744.2 245.0 L726.5 245.0 L708.8 247.0 L694.8 250.2 L693.0 251.0 L691.0 251.2 L689.5 252.0 L688.5 252.0 L685.5 253.2 L680.5 254.5 L677.0 256.0 L676.2 256.0 L671.8 258.2 L664.2 261.2 L657.2 265.0 L644.0 273.0 L631.2 282.5 L621.8 291.5 L619.5 293.2ZM740.0 327.8 L743.0 327.8 L743.2 327.5 L757.2 327.8 L763.0 328.5 L770.5 330.2 L781.2 334.2 L788.0 338.0 L796.0 343.5 L799.0 346.0 L806.5 353.8 L811.8 360.0 L815.2 365.5 L821.2 378.5 L823.5 386.2 L825.0 394.0 L825.2 400.0 L825.5 400.2 L825.5 411.2 L824.2 421.0 L820.8 434.0 L815.2 445.8 L812.8 449.8 L806.0 458.5 L799.5 465.0 L791.8 471.0 L784.0 475.5 L777.2 478.8 L770.2 481.0 L769.0 481.0 L763.8 482.2 L757.2 483.0 L752.5 483.0 L752.2 483.2 L743.2 483.2 L743.0 483.0 L738.0 482.8 L734.2 481.8 L732.8 481.8 L730.8 481.0 L727.5 480.5 L726.8 480.0 L725.0 479.8 L722.2 478.8 L710.5 472.8 L705.8 469.8 L700.8 465.8 L695.2 460.5 L690.8 455.2 L686.0 448.2 L683.0 443.0 L679.0 434.2 L676.5 426.2 L675.0 419.0 L674.5 414.5 L674.5 410.8 L674.2 410.5 L674.2 403.0 L674.5 402.8 L674.8 395.2 L675.8 389.2 L679.0 376.8 L685.2 364.2 L688.2 359.5 L693.2 353.2 L699.0 347.5 L706.2 341.2 L710.2 338.5 L719.5 333.8 L725.2 331.5 L729.2 330.2ZM242.8 176.5 L234.0 183.2 L224.8 191.0 L212.0 203.2 L200.8 216.2 L195.2 223.5 L190.2 231.0 L179.5 249.5 L176.5 255.5 L176.0 257.5 L172.2 265.5 L166.5 281.8 L164.8 289.8 L163.2 293.8 L162.0 299.0 L160.5 308.5 L160.2 313.2 L159.2 320.8 L159.0 339.2 L159.2 339.5 L159.2 344.2 L160.2 352.5 L160.2 355.2 L161.2 362.8 L163.0 372.0 L170.2 394.8 L173.0 400.2 L173.2 401.5 L177.0 410.0 L182.8 420.5 L190.2 431.0 L194.2 437.2 L201.0 445.0 L204.8 448.5 L207.5 451.8 L218.5 461.5 L227.2 468.5 L243.0 478.5 L259.5 486.5 L281.0 494.2 L299.2 498.8 L316.5 501.5 L330.2 502.0 L330.5 502.2 L341.2 502.2 L341.5 502.0 L352.8 501.8 L370.5 499.5 L371.8 499.0 L382.2 497.0 L390.8 494.8 L393.2 493.8 L394.2 493.8 L400.2 491.8 L403.2 490.2 L415.2 485.8 L429.5 478.5 L445.5 468.2 L454.8 460.8 L456.2 459.0 L457.2 459.0 L457.8 459.5 L458.8 466.0 L458.5 472.5 L457.5 478.5 L455.0 486.5 L449.8 495.5 L446.0 500.8 L443.0 503.8 L435.2 510.2 L429.8 514.2 L424.2 517.5 L415.5 521.8 L403.2 526.5 L393.8 529.5 L390.0 530.0 L378.5 532.8 L367.8 534.0 L364.5 534.8 L358.2 535.0 L356.8 535.5 L358.2 536.5 L363.5 536.8 L367.0 537.8 L372.0 537.8 L375.2 538.8 L383.0 538.8 L384.8 539.5 L386.8 539.8 L398.0 539.8 L401.2 540.8 L446.5 540.8 L448.0 540.2 L450.2 540.2 L452.8 539.8 L460.5 539.8 L463.0 538.8 L468.8 538.8 L471.8 537.8 L475.8 537.8 L478.2 536.8 L482.0 536.8 L484.0 535.8 L487.2 535.8 L489.2 534.8 L492.0 534.8 L493.8 533.8 L495.5 533.8 L497.0 532.8 L499.0 532.8 L500.2 531.8 L501.8 531.8 L503.5 530.8 L504.5 530.8 L506.0 529.8 L507.5 529.8 L509.0 528.8 L509.8 528.8 L511.2 527.8 L512.5 527.5 L513.2 526.8 L514.2 526.8 L515.5 525.8 L516.2 525.8 L517.0 525.0 L520.2 523.5 L525.8 518.0 L530.8 511.8 L535.5 504.5 L539.8 496.5 L542.5 489.8 L542.8 488.2 L543.5 487.0 L544.8 483.0 L544.8 482.0 L545.8 479.5 L545.8 478.2 L546.8 475.0 L548.0 464.2 L548.8 461.2 L548.5 445.0 L547.5 435.2 L547.0 433.8 L546.2 428.2 L543.5 418.0 L543.0 417.2 L541.5 412.0 L533.8 394.8 L538.8 386.5 L540.8 382.5 L548.8 363.5 L548.8 362.5 L549.5 361.0 L552.5 351.2 L555.8 336.5 L558.0 319.8 L558.5 307.5 L558.8 307.2 L558.8 295.8 L558.5 295.5 L557.5 279.5 L554.5 263.2 L550.8 249.0 L549.5 245.5 L548.8 244.5 L548.8 243.8 L546.8 238.2 L542.2 228.5 L540.0 225.5 L539.0 225.8 L533.2 229.8 L527.5 234.8 L513.8 244.8 L510.2 247.8 L500.8 254.2 L495.0 259.0 L488.2 263.0 L486.5 263.2 L486.2 263.0 L456.5 262.8 L455.8 261.8 L457.2 244.0 L457.8 241.2 L458.0 235.2 L460.8 214.2 L469.5 208.2 L477.0 203.8 L485.2 197.8 L497.8 189.8 L509.5 181.0 L509.5 180.2 L500.2 172.5 L490.8 166.0 L484.5 162.2 L470.5 155.0 L461.2 151.5 L454.2 148.2 L453.5 148.2 L442.2 144.2 L434.5 142.0 L421.0 139.0 L402.2 136.2 L395.0 136.0 L390.5 135.2 L382.8 135.0 L382.5 134.8 L370.0 134.8 L367.2 135.2 L363.2 135.2 L360.5 135.8 L354.2 136.0 L348.0 137.0 L342.2 137.2 L340.2 137.8 L338.5 137.8 L333.5 139.0 L331.8 139.0 L328.0 140.0 L326.5 140.0 L308.5 144.5 L303.8 146.2 L297.0 148.0 L277.0 156.5 L259.0 166.0ZM345.0 239.5 L352.8 239.5 L365.2 240.8 L374.8 243.0 L379.8 244.8 L381.0 245.5 L387.5 247.8 L393.0 251.0 L398.5 254.8 L407.5 262.2 L413.0 268.0 L415.8 271.5 L421.8 280.2 L425.8 287.8 L428.8 294.8 L430.5 300.5 L432.5 309.2 L433.5 318.5 L433.5 329.8 L432.8 337.5 L431.0 346.2 L428.8 353.8 L421.0 369.2 L417.0 375.0 L411.5 381.8 L405.8 387.8 L396.8 395.0 L391.2 398.5 L381.2 403.8 L375.8 405.8 L365.5 408.5 L354.5 409.8 L344.8 409.8 L335.5 408.5 L324.0 405.5 L308.0 397.8 L294.8 388.2 L289.0 382.5 L285.5 377.8 L283.0 375.0 L279.0 369.5 L276.2 364.5 L273.2 358.2 L270.8 351.2 L267.8 339.5 L266.8 333.0 L267.0 314.5 L267.8 309.8 L271.0 296.8 L272.8 291.8 L276.8 283.0 L281.8 275.2 L288.0 267.2 L294.0 261.0 L299.5 256.5 L306.5 251.5 L315.2 246.8 L322.2 244.0 L330.0 241.8 L335.0 240.8ZM1229.8 127.2 L1219.8 129.2 L1213.8 131.2 L1208.8 133.5 L1203.8 136.5 L1199.0 140.2 L1190.8 148.2 L1187.8 152.5 L1182.0 163.5 L1180.8 166.8 L1179.0 175.8 L1178.8 189.0 L1180.2 198.5 L1181.2 201.8 L1184.2 208.5 L1188.5 215.2 L1191.5 219.2 L1199.2 227.0 L1207.5 232.8 L1211.0 234.5 L1215.8 236.0 L1219.8 237.8 L1223.8 238.8 L1229.0 239.5 L1240.8 239.8 L1248.2 238.5 L1259.5 234.8 L1264.2 232.2 L1270.8 228.0 L1275.8 224.0 L1279.2 220.5 L1283.5 215.0 L1287.2 209.2 L1291.0 200.8 L1292.8 194.2 L1293.5 189.0 L1293.8 178.2 L1293.0 172.5 L1291.2 165.8 L1286.5 155.2 L1281.8 148.2 L1277.5 143.5 L1274.2 140.5 L1264.2 133.8 L1261.5 132.2 L1256.0 130.2 L1248.5 128.2 L1239.2 127.0Z" fill="currentColor" fill-rule="evenodd"/><path d="M1156 249 L1188 251 L1188 336 L1156 336 Z" fill="currentColor"/><path d="M229.8 511.8 L230.2 514.8 L232.0 517.8 L242.8 529.5 L254.8 541.5 L278.2 566.0 L286.2 573.8 L290.0 578.0 L301.5 589.2 L324.0 612.8 L334.5 623.0 L338.8 628.0 L351.0 640.2 L367.0 657.0 L369.5 658.8 L373.8 660.5 L376.5 661.0 L380.5 661.0 L383.0 660.5 L385.8 659.5 L388.8 657.8 L401.8 644.8 L425.2 620.2 L431.5 614.2 L435.5 609.8 L449.2 596.0 L453.2 591.5 L482.8 561.2 L514.5 529.5 L518.2 525.2 L517.5 525.0 L516.2 526.0 L515.5 526.0 L514.2 527.0 L513.2 527.0 L512.2 528.0 L511.2 528.0 L507.5 530.0 L506.0 530.0 L504.8 531.0 L503.5 531.0 L501.8 532.0 L500.2 532.0 L499.0 533.0 L497.0 533.0 L495.5 534.0 L493.8 534.0 L492.0 535.0 L489.2 535.0 L487.5 536.0 L484.0 536.0 L482.0 537.0 L478.5 537.0 L475.8 538.0 L471.8 538.0 L468.8 539.0 L463.0 539.0 L460.5 540.0 L453.0 540.0 L448.0 540.5 L446.5 541.0 L401.2 541.0 L398.0 540.0 L386.5 540.0 L382.8 539.0 L375.2 539.0 L372.0 538.0 L367.0 538.0 L363.2 537.0 L359.5 537.0 L355.2 535.8 L352.2 535.8 L352.0 535.5 L351.0 535.8 L339.8 535.8 L331.0 534.8 L325.2 534.8 L320.5 533.8 L318.8 533.8 L314.0 532.8 L309.2 532.2 L307.8 531.8 L306.0 531.8 L303.5 531.0 L295.8 529.8 L286.5 527.2 L284.5 527.0 L263.0 520.2 L246.5 513.5 L235.8 508.2 L234.0 508.0 L231.2 509.0 L230.5 509.8ZM1988.5 252.0 L1988.0 251.5 L1969.0 251.5 L1968.8 251.2 L1964.2 251.2 L1964.0 251.5 L1877.5 251.2 L1876.2 252.2 L1876.0 253.0 L1861.0 271.8 L1840.8 298.0 L1835.5 304.2 L1834.2 306.2 L1829.5 311.5 L1825.8 317.0 L1820.0 323.8 L1818.2 326.5 L1817.5 327.2 L1817.0 327.2 L1816.2 326.8 L1813.2 323.0 L1807.2 314.5 L1801.2 307.2 L1791.8 294.0 L1782.2 282.0 L1778.5 276.5 L1769.2 265.0 L1760.0 252.2 L1759.0 251.5 L1693.2 251.5 L1693.0 251.8 L1645.8 251.5 L1645.5 251.8 L1640.5 251.8 L1640.2 252.0 L1640.5 253.0 L1648.0 263.0 L1652.0 269.2 L1664.8 286.2 L1668.8 292.2 L1681.0 308.2 L1687.0 317.0 L1696.2 328.8 L1701.8 337.0 L1707.8 344.2 L1715.5 355.2 L1721.2 362.2 L1726.5 369.8 L1729.8 373.8 L1735.8 382.5 L1743.2 392.2 L1748.8 400.8 L1745.2 406.5 L1731.2 425.2 L1729.0 429.0 L1722.5 437.8 L1719.5 441.2 L1712.5 451.8 L1709.8 455.0 L1705.8 461.0 L1701.0 467.0 L1699.0 470.2 L1698.0 471.2 L1689.2 483.8 L1683.2 491.2 L1679.0 498.0 L1669.2 511.0 L1664.5 518.5 L1661.5 522.0 L1658.8 526.2 L1651.5 536.0 L1642.8 549.2 L1636.2 557.8 L1634.0 561.8 L1633.0 562.5 L1632.5 562.0 L1632.5 423.0 L1632.2 422.8 L1632.2 417.2 L1632.5 417.0 L1632.5 262.0 L1632.2 261.8 L1632.2 252.5 L1631.5 251.8 L1624.8 251.8 L1624.5 251.5 L1619.2 251.5 L1619.0 251.8 L1577.0 251.8 L1576.8 251.5 L1530.2 251.8 L1529.8 252.2 L1529.8 543.8 L1529.5 544.0 L1529.5 564.0 L1530.0 564.5 L1535.8 564.5 L1536.0 564.8 L1546.0 564.8 L1546.2 564.5 L1557.8 564.5 L1558.0 564.8 L1572.5 564.8 L1572.8 564.5 L1747.0 564.8 L1747.2 564.5 L1750.8 564.5 L1768.8 540.0 L1777.8 528.5 L1781.0 523.5 L1785.8 517.8 L1794.8 505.2 L1798.8 500.5 L1805.0 491.2 L1810.8 484.2 L1811.5 484.2 L1830.8 509.2 L1834.2 514.5 L1839.8 521.5 L1844.8 529.0 L1871.0 564.2 L1876.5 564.5 L1876.8 564.8 L1892.0 564.8 L1892.2 564.5 L1959.8 564.8 L1960.0 564.5 L1995.0 564.2 L1995.0 563.2 L1993.5 561.8 L1989.5 555.8 L1986.5 552.2 L1978.2 540.5 L1974.5 536.0 L1969.5 528.8 L1961.5 518.5 L1955.5 509.8 L1949.5 502.2 L1935.8 484.0 L1928.5 473.8 L1924.2 468.5 L1904.8 441.5 L1894.5 428.2 L1887.5 418.0 L1884.0 413.8 L1881.5 409.8 L1875.5 401.8 L1875.8 400.0 L1880.2 394.0 L1888.0 384.8 L1894.0 376.2 L1904.5 363.2 L1908.8 357.0 L1914.5 350.0 L1916.2 347.2 L1921.5 340.8 L1930.5 328.5 L1935.5 322.5 L1943.0 312.0 L1952.5 300.5 L1957.0 294.0 L1984.5 258.0ZM1513.2 135.8 L1507.5 134.2 L1505.2 134.0 L1504.2 133.5 L1498.8 132.8 L1497.5 132.2 L1494.2 132.0 L1491.5 131.2 L1488.2 131.0 L1484.8 130.2 L1479.0 130.0 L1474.5 129.2 L1462.2 128.8 L1462.0 128.5 L1450.5 128.5 L1446.8 129.0 L1442.2 129.0 L1426.0 131.2 L1425.0 131.8 L1421.5 132.2 L1411.0 135.2 L1400.0 139.2 L1385.2 146.8 L1380.8 149.5 L1376.5 153.0 L1371.8 156.2 L1361.5 166.0 L1355.0 173.8 L1350.0 181.0 L1348.0 184.5 L1342.2 196.2 L1340.0 201.8 L1337.2 210.0 L1334.2 221.5 L1332.8 229.8 L1332.8 231.2 L1332.2 232.8 L1332.2 234.8 L1331.5 239.0 L1331.5 243.0 L1331.0 247.5 L1331.0 254.5 L1330.8 255.0 L1329.8 255.8 L1324.8 255.8 L1324.5 256.0 L1303.0 256.0 L1302.0 255.8 L1301.2 256.0 L1300.8 256.8 L1300.5 295.0 L1300.8 295.2 L1300.8 332.8 L1301.0 333.0 L1301.0 335.5 L1302.0 336.0 L1303.5 335.8 L1304.0 336.0 L1328.2 335.8 L1329.8 336.8 L1329.8 345.0 L1330.0 345.2 L1330.0 564.0 L1330.5 564.5 L1331.5 564.8 L1350.0 564.8 L1350.2 564.5 L1357.0 564.5 L1357.2 564.8 L1370.0 564.8 L1370.2 564.5 L1425.5 564.8 L1425.8 564.5 L1430.5 564.5 L1431.5 563.8 L1431.5 380.8 L1431.8 380.5 L1431.8 377.2 L1431.5 377.0 L1431.5 337.2 L1431.8 336.5 L1432.8 335.8 L1458.5 335.8 L1458.8 336.0 L1482.2 336.0 L1482.5 335.8 L1494.8 335.8 L1495.0 336.0 L1509.2 335.8 L1510.2 336.0 L1511.5 335.8 L1512.8 336.0 L1513.5 335.8 L1514.0 335.0 L1514.0 261.2 L1513.8 261.0 L1513.8 256.5 L1513.2 256.0 L1433.2 255.8 L1432.0 254.5 L1432.0 247.5 L1432.8 241.8 L1433.8 237.8 L1436.8 230.5 L1439.8 226.0 L1445.0 220.5 L1447.0 219.0 L1454.2 215.2 L1461.8 213.0 L1466.8 212.5 L1477.8 212.5 L1478.0 212.2 L1513.2 212.5 L1513.8 212.2 L1514.0 211.8 L1514.0 197.8 L1514.2 197.5 L1514.2 194.2 L1514.0 194.0 L1514.0 136.5ZM1581.0 128.2 L1571.5 130.2 L1563.8 133.2 L1558.0 136.2 L1547.5 144.8 L1542.0 150.8 L1538.2 156.8 L1534.0 165.8 L1534.0 166.5 L1533.0 168.8 L1531.8 174.0 L1531.0 180.0 L1531.2 191.8 L1531.8 193.5 L1532.0 196.8 L1533.0 200.5 L1535.2 206.8 L1538.2 212.8 L1543.0 220.0 L1550.5 227.5 L1556.5 231.8 L1560.8 234.2 L1565.8 236.5 L1574.5 239.5 L1582.5 240.8 L1595.5 240.5 L1604.0 238.8 L1608.0 237.5 L1615.5 234.2 L1625.0 228.0 L1628.0 225.5 L1633.5 220.0 L1640.5 209.8 L1642.8 205.0 L1644.5 200.0 L1646.5 190.0 L1646.2 178.0 L1645.5 173.0 L1643.5 165.5 L1638.5 155.5 L1635.0 150.5 L1632.2 147.2 L1629.0 144.0 L1624.5 140.2 L1620.8 137.5 L1615.0 134.2 L1608.2 131.2 L1604.2 130.0 L1603.2 130.0 L1600.0 129.0 L1598.0 129.0 L1594.5 128.2 L1589.5 128.2 L1589.2 128.0Z" fill="#F46A25" fill-rule="evenodd"/><path d="M1511 256 L1537 256 L1537 335 L1511 335 Z" fill="#F46A25"/></symbol></svg>
+<style>
+.app{max-width:440px;margin:0 auto;min-height:100dvh;position:relative;padding:20px 18px 110px}
+.row{display:flex;align-items:center;gap:12px}.sp{justify-content:space-between}.col{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border-radius:24px;padding:16px}
+.mut{color:var(--mut)}.sm{font-size:14px}.xs{font-size:13px}
+.h1{font-size:32px;line-height:1.08;font-weight:700}.h2{font-size:20px;font-weight:700}
+.btn{height:56px;border:0;border-radius:28px;background:var(--bluebg);color:var(--onp);font-weight:600;font-size:16px;width:100%;padding:0 20px}
+.btn.or{background:#E85A12;color:#fff;font-weight:700;font-size:18px;box-shadow:0 6px 16px rgba(244,106,37,.35)}.btn.ghost{background:var(--card);color:var(--ink)}.btn.sm{height:44px;font-size:15px;width:auto}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.link{background:none;border:0;color:var(--blue);font-weight:600;padding:10px 4px;min-height:44px}
+.ib{width:48px;height:48px;border-radius:24px;border:0;background:var(--card);display:flex;align-items:center;justify-content:center;flex:none}
+.ico{width:40px;height:40px;border-radius:13px;background:var(--tint);color:var(--blue);display:flex;align-items:center;justify-content:center;flex:none}
+.chip{border:0;background:var(--card);border-radius:20px;padding:10px 14px;min-height:44px;font-size:14px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.f{font-size:13px;font-weight:600;color:var(--mut);display:block;margin:4px 4px 6px}
+.in{width:100%;height:56px;border:0;border-radius:18px;background:var(--card);padding:0 16px;font-size:16px;box-shadow:inset 0 0 0 1.5px var(--line)}
+textarea.in{height:90px;padding:14px 16px;resize:none}
+.in:focus{outline:0;box-shadow:inset 0 0 0 2px var(--blue)}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:4px 9px;border-radius:10px}
+.b-ok{background:var(--okbg);color:var(--ok)}.b-warn{background:var(--warnbg);color:var(--warn)}.b-blue{background:var(--tint);color:var(--blue)}
+.av{width:48px;height:48px;border-radius:24px;background:var(--tint);color:var(--blue);font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{border:0;background:var(--card);border-radius:22px;height:96px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;font-weight:600;font-size:14px}
+.steps{display:flex;gap:5px}.steps i{flex:1;height:6px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--blue)}
+nav.nb{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;width:min(408px,calc(100% - 32px));height:68px;border-radius:34px;background:var(--nav);display:flex;align-items:center;justify-content:space-around;padding:0 8px;z-index:5}
+nav.nb[hidden]{display:none}
+nav.nb button{border:0;background:none;color:#fff;height:48px;min-width:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:14px;padding:0 12px}
+nav.nb button[aria-current=page]{background:#fff;color:#0E1116;padding:0 18px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:14px;width:min(408px,calc(100% - 32px));background:var(--ink);color:var(--bg);border-radius:18px;padding:14px 16px;font-size:14px;font-weight:600;z-index:9;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.pulse{width:72px;height:72px;border-radius:36px;background:var(--tint);display:flex;align-items:center;justify-content:center;animation:pl 1.6s ease-in-out infinite}
+@keyframes pl{50%{box-shadow:0 0 0 18px rgba(35,64,208,.10)}}
+.sos{background:#2340D0;color:#fff;border-radius:28px;padding:20px;position:relative;overflow:hidden}
+.li{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.li:last-child{border:0}
+.qrow{display:grid;grid-template-columns:minmax(0,1fr) 110px 44px;gap:8px}
+.demo{font-size:12px;color:var(--mut);text-align:center}
+.ph{border:0;padding:0;background:var(--line);border-radius:16px;overflow:hidden;aspect-ratio:1;width:100%;display:block}.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.lb[hidden]{display:none}
+.lb{position:fixed;inset:0;background:rgba(5,8,20,.92);z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;gap:12px}.lb img{max-width:100%;max-height:75dvh;border-radius:14px}
+.stars{display:inline-flex;gap:2px;vertical-align:middle}
+.arc{position:absolute;border-radius:50%;border:26px solid #F46A25;pointer-events:none}
+body.blue{background:#2340D0}
+body.blue .app{color:#fff}body.blue .mut{color:#C9D3FF}body.blue .logo{--logo:#fff}body.blue .link{color:#fff}
+body.blue .steps i{background:rgba(255,255,255,.3)}body.blue .steps i.on{background:#F46A25}
+body.blue .ib{background:rgba(255,255,255,.14);color:#fff}
+body.blue .dots i{background:#fff}body.blue .dots i:nth-child(3){background:#F46A25}
+body.blue .feat{background:rgba(255,255,255,.1);color:#fff}body.blue .feat .ico{background:#F46A25;color:#fff}body.blue .feat .mut{color:#DCE3FF}
+.hero{background:#2340D0;color:#fff;margin:-20px -18px 0;padding:22px 18px 24px;border-radius:0 0 34px 34px;position:relative;overflow:hidden}
+.hero .mut{color:#C9D3FF}.hero .logo{--logo:#fff}.hero .ib{background:rgba(255,255,255,.14);color:#fff}
+.pill{display:inline-flex;align-items:center;gap:6px;background:#F46A25;color:#fff;font-weight:700;font-size:13px;padding:6px 12px;border-radius:999px}
+.splash{min-height:calc(100dvh - 130px);overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;position:relative}
+.splash-in{animation:rise .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(14px) scale(.96)}}
+.splash-foot{position:absolute;bottom:0;display:flex;flex-direction:column;align-items:center;gap:10px}
+.dots{display:flex;gap:6px}.dots i{width:8px;height:8px;border-radius:4px;background:var(--blue);opacity:.25;animation:dt 1.2s infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s;background:var(--or)}
+@keyframes dt{40%{opacity:1}}
+.logo{width:120px;height:41px;color:var(--logo)}
+</style>
+<script>
+/* GariFix standalone demo: data is stored on this device only. */
+(function(){if(window.claude)return;
+var K='garifix-demo-db';var UK='garifix-demo-user';
+var uid=localStorage.getItem(UK)||'demo-a';localStorage.setItem(UK,uid);
+function load(){try{return JSON.parse(localStorage.getItem(K)||'{}')}catch(e){return{}}}
+var L=new Set();function fire(){L.forEach(function(f){try{f()}catch(e){}})}
+function save(d){try{localStorage.setItem(K,JSON.stringify(d))}catch(e){throw{code:'quota_exceeded'}}fire()}
+addEventListener('storage',function(e){if(e.key===K)fire()});
+function snap(id,d){return{id:id,exists:!!d,data:function(){return d},metadata:{fromCache:false,hasPendingWrites:false}}}
+function uidgen(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function docRef(path){return{id:path.split('/').pop(),path:path,
+ get:async function(){return snap(this.id,load()[path])},
+ set:async function(v){var d=load();d[path]=JSON.parse(JSON.stringify(v));save(d)},
+ update:async function(v){var d=load();if(!d[path])throw{code:'invalid_argument'};d[path]=Object.assign({},d[path],JSON.parse(JSON.stringify(v)));save(d)},
+ delete:async function(){var d=load();delete d[path];save(d)},
+ acquire:async function(){return{acquired:true}},
+ onSnapshot:function(cb){var id=this.id,f=function(){cb(snap(id,load()[path]))};L.add(f);setTimeout(f,10);return function(){L.delete(f)}}}}
+function query(col,filters,ob,lim){filters=filters||[];
+ function run(){var d=load(),depth=col.split('/').length+1;var docs=Object.keys(d).filter(function(k){return k.indexOf(col+'/')===0&&k.split('/').length===depth}).map(function(k){return snap(k.split('/').pop(),d[k])});
+  docs=docs.filter(function(x){return filters.every(function(f){return x.data()[f[0]]===f[1]})});
+  if(ob)docs.sort(function(a,b){var x=a.data()[ob[0]]||0,y=b.data()[ob[0]]||0;return ob[1]==='desc'?y-x:x-y});if(lim)docs=docs.slice(0,lim);
+  return{docs:docs,size:docs.length,empty:!docs.length,docChanges:function(){return[]},metadata:{fromCache:false}}}
+ return{where:function(f,o,v){return query(col,filters.concat([[f,v]]),ob,lim)},orderBy:function(f,dir){return query(col,filters,[f,dir||'asc'],lim)},limit:function(n){return query(col,filters,ob,n)},
+  get:async function(){return run()},onSnapshot:function(cb){var f=function(){cb(run())};L.add(f);setTimeout(f,10);return function(){L.delete(f)}},
+  doc:function(id){return docRef(col+'/'+(id||uidgen()))},add:async function(v){var r=docRef(col+'/'+uidgen());await r.set(v);return r}}}
+var db={doc:docRef,collection:function(c){return query(c)}};
+var assets={upload:async function(blob){var url=await new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=rej;r.readAsDataURL(blob)});return{id:url,url:url,sizeBytes:blob.size,contentType:blob.type}},delete:async function(){},list:async function(){return{assets:[]}}};
+var user={id:async function(){return uid},isOwner:async function(){return true},can:async function(){return true},canEdit:async function(){return true}};
+window.GF_DEMO={uid:uid,switchUser:function(){localStorage.setItem(UK,uid==='demo-a'?'demo-b':'demo-a');location.reload()},reset:function(){localStorage.removeItem(K);localStorage.removeItem(UK);location.reload()}};
+window.claude={use:async function(n){return n==='db'?db:n==='user'?user:n==='assets'?assets:null}};
+})();
+</script>
+<main class="app" id="app">
+<div class="splash"><span class="arc" style="width:260px;height:260px;right:-150px;top:40px;opacity:.95"></span><span class="arc" style="width:180px;height:180px;left:-120px;bottom:120px;border-width:18px"></span><div class="splash-in"><svg class="logo" style="width:220px;height:75px" aria-label="GariFix" role="img"><use href="#lg"/></svg>
+<p style="margin:14px 0 0;font-weight:600;color:#fff;font-size:17px">Car help, <span style="color:#F46A25">minutes away</span></p></div>
+<div class="splash-foot"><div class="dots"><i></i><i></i><i></i></div><span class="pill" style="font-size:12px;padding:5px 11px">Thika · Kenya</span></div></div>
+</main>
+<nav class="nb" id="nav" hidden aria-label="Main"></nav>
+<div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Photo"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const blobSrc=id=>{id=String(id||'');return /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(id)?id:'/_blob/'+id.replace(/[^A-Za-z0-9_.:-]/g,'')};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const IC={search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',home:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',clock:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',wrench:'<path d="M15 4a5 5 0 0 0-4.6 6.9L4 17.3V20h2.7l6.4-6.4A5 5 0 0 0 20 9l-3 1-2-2 1-3a5 5 0 0 0-1-1z"/>',truck:'<path d="M3 7h10v9H3z"/><path d="M13 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/>',tyre:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 4v5M12 15v5M4 12h5M15 12h5"/>',battery:'<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M7 7V5M17 7V5M7 13h3M15.5 11.5v3M14 13h3"/>',bolt:'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',paint:'<rect x="4" y="4" width="13" height="6" rx="2"/><path d="M17 7h3v5h-8v3"/><rect x="10.5" y="15" width="3" height="5" rx="1"/>',pin:'<path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',shield:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',tag:'<path d="M4 12V4h8l8 8-8 8z"/><circle cx="8.5" cy="8.5" r="1.5"/>',route:'<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/>',phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',back:'<path d="M15 5l-7 7 7 7"/>',check:'<path d="M5 12l5 5 9-10"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',coins:'<ellipse cx="9" cy="7" rx="6" ry="3"/><path d="M3 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7"/><path d="M9 15v3c0 1.7 2.7 3 6 3s6-1.3 6-3v-5c0-1.7-2.7-3-6-3"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',plus:'<path d="M12 5v14M5 12h14"/>',cog:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'};
+const ic=(n,s=22,sw=1.8)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]||''}</svg>`;
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches)};
+const themeBtn=()=>`<button class="ib" data-a="theme" data-v="${isDark()?'light':'dark'}" aria-label="${isDark()?'Switch to light theme':'Switch to dark theme'}">${ic(isDark()?'sun':'moon',22)}</button>`;
+const logo=(w=120)=>`<svg class="logo" style="width:${w}px;height:${Math.round(w*732/2148)}px" role="img" aria-label="GariFix"><use href="#lg"/></svg>`;
+
+/* approximate positions in km from Thika CBD (x east, y north) */
+const POS={"Thika Town CBD":[0,0],"Section 9":[-1,1],"Blue Post / Chania":[1,2.5],"Makongeni":[2,-1.5],"Kiandutu":[-1.5,-2],"Landless":[1.5,-3],"Ngoingwa":[-2.5,2.5],"Kiganjo":[3,2],"Thika Superhighway":[-3,-5],"Witeithie":[-4,-7],"Gatuanyaga":[7,-6],"Gatundu":[-12,6],"Juja":[-8,-12],"Ruiru":[-14,-20]};
+const AREAS=Object.keys(POS);
+const RADII=[5,10,20,40];
+const km=(a,b)=>{const p=POS[a],q=POS[b];if(!p||!q)return 99;return Math.round(Math.hypot(p[0]-q[0],p[1]-q[1])*1.3)};
+const nearKm=(p,area)=>Math.min(99,...(p.areas||[]).map(a=>km(a,area)));
+const svcNames=p=>[...(p.services||[]).map(k=>SL[k]),...(p.extra||[])];
+const inRange=(p,r)=>((p.services||[]).includes(r.service)||((p.extra||[]).length&&r.custom))&&nearKm(p,r.area)<=(r.radius||5);
+/* Real businesses found in public online listings. Not GariFix members, not verified by GariFix. */
+const LISTED=[
+ {name:"Auto Devine Garage",area:"Thika Town CBD",addr:"Thika Town",services:["mechanic","body"],phone:"0722312800",src:"https://ke.britam.com/help/other-services",srcName:"Britam garage list"},
+ {name:"Thika Motor Dealers (TMD)",area:"Thika Town CBD",addr:"Kenyatta Highway, Thika",services:["mechanic","tyres","battery"],phone:"",src:"https://www.businesslist.co.ke/category/vehicle-sales/city:thika",srcName:"BusinessList Kenya"},
+ {name:"Option One Tyres Ltd",area:"Thika Town CBD",addr:"Wa Mukundi House, off Kenyatta Hwy, opp. Thika Bazaar",services:["tyres","battery"],phone:"",src:"https://jiji.co.ke/thika/car-parts-and-accessories/for-i-stop-or-start-stop-vehicles-amaron-n55-is-the-right-battery-vd1Kzs42JNTXLI2oQlUtI7u6.html",srcName:"Jiji listing",hours:"Mon–Sat 8am–6pm"},
+ {name:"AutoXpress Thika",area:"Thika Town CBD",addr:"Thika branch",services:["tyres","battery","mechanic"],phone:"",src:"https://auto-xpress.co.ke/contact-us",srcName:"AutoXpress branch list"}
+];
+const SERVICES=[{k:'mechanic',l:'Mechanic',i:'wrench'},{k:'towing',l:'Towing',i:'truck'},{k:'tyres',l:'Tyres',i:'tyre'},{k:'battery',l:'Battery',i:'battery'},{k:'electrical',l:'Electrical',i:'bolt'},{k:'body',l:'Body & paint',i:'paint'}];
+const OTHER='Something else';
+const PROBLEMS={mechanic:["Won't start","Overheating","Strange noise","Brakes","Engine warning light","Not sure"],towing:["Accident","Breakdown, can't drive","Stuck in mud or ditch","Not sure"],tyres:["Flat tyre","Puncture repair","Need a new tyre","Not sure"],battery:["Battery dead","Jump-start","New battery","Not sure"],electrical:["Lights not working","Fuses or wiring","Alternator or charging","Not sure"],body:["Dent or scratch","Respray","Windscreen","Not sure"]};
+for(const k in PROBLEMS)PROBLEMS[k].push(OTHER);
+const SL=Object.fromEntries(SERVICES.map(s=>[s.k,s.l]));
+const FLOW=['open','accepted','enroute','arrived','quoted','approved','completed','paid'];
+const STEPL={open:'Finding a fundi',accepted:'Fundi accepted',enroute:'On the way',arrived:'Fundi arrived',quoted:'Quote ready',approved:'Work in progress',completed:'Check and pay',cashpending:'Confirming cash',paid:'Paid · Done',disputed:'Under review',cancelled:'Cancelled'};
+const ENDED=['paid','cancelled'];const EXPIRE=45*60000,STALE=10*60000;
+
+const SPLASH=document.getElementById('app').innerHTML;
+const S={view:'boot',tab:null,slide:0,phone:'',code:'',me:null,uid:null,owner:false,reqs:[],provs:[],form:{},sel:{service:'mechanic',problem:"Won't start",custom:'',area:'',landmark:'',note:''},jobId:null,q:[{l:'',a:''}],readOnly:false,pending:false};
+let db=null,user=null,assets=null;
+
+const fmt=n=>'KSh '+Number(n||0).toLocaleString('en-KE');
+const ago=t=>{if(!t)return'';const m=Math.round((Date.now()-t)/60000);if(m<1)return'just now';if(m<60)return m+' min ago';const h=Math.round(m/60);if(h<24)return h+' h ago';return Math.round(h/24)+' d ago'};
+const initials=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+const rating=pid=>{const r=S.reqs.filter(x=>x.pid===pid&&x.rating);if(!r.length)return null;return(r.reduce((a,x)=>a+x.rating,0)/r.length).toFixed(1)};
+const jobs=pid=>S.reqs.filter(x=>x.pid===pid&&x.status==='paid').length;
+const starRow=(n,sz=16)=>`<span class="stars" aria-label="${n?n+' out of 5 stars':'No ratings yet'}">${[1,2,3,4,5].map(i=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="${i<=Math.round(+n||0)?'#F46A25':'none'}" stroke="#F46A25" stroke-width="1.6" stroke-linejoin="round"/></svg>`).join('')}</span>`;
+const reviews=pid=>S.reqs.filter(x=>x.pid===pid&&x.rating).sort((a,b)=>(b.reviewedAt||b.updatedAt||0)-(a.reviewedAt||a.updatedAt||0));
+const avatar=(p,sz=48)=>p&&p.avatar?`<img src="${blobSrc(p.avatar)}" alt="" style="width:${sz}px;height:${sz}px;border-radius:${sz/2}px;object-fit:cover;flex:none">`:`<div class="av" style="width:${sz}px;height:${sz}px;border-radius:${sz/2}px;font-size:${Math.round(sz/3)}px">${esc(initials(p?p.name:'?'))}</div>`;
+const releases=pid=>S.reqs.filter(x=>(x.released||[]).includes(pid)).length;
+const dStats=cid=>{const L=S.reqs.filter(x=>x.cid===cid);return{paid:L.filter(x=>x.status==='paid').length,late:L.filter(x=>x.lateCancel).length}};
+const expired=r=>r.status==='open'&&Date.now()-(r.openedAt||r.createdAt)>EXPIRE;
+const dLine=cid=>{const d=dStats(cid);return `${d.paid} paid job${d.paid===1?'':'s'}${d.late?` · <span style="color:var(--warn)">${d.late} late cancel${d.late>1?'s':''}</span>`:' · no late cancels'}`};
+const myReqs=()=>S.reqs.filter(r=>r.cid===S.uid);
+const active=()=>myReqs().find(r=>!ENDED.includes(r.status));
+const prov=id=>S.provs.find(p=>p.id===id);
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3600)}
+function fail(e){if(e&&e.code==='invalid_argument'){S.readOnly=true;toast('You can view but not save. Ask the owner to share GariFix with you as a Contributor.')}else if(e&&e.code==='quota_exceeded'){toast('The app storage is full. Please tell the GariFix team.')}else toast('Could not save. Check your connection and try again.');render()}
+
+/* ---------- views ---------- */
+const headTab=(t,mb=18)=>`<div class="row" style="margin:12px 0 ${mb}px;gap:12px"><button class="ib" data-a="home" aria-label="Back to home">${ic('back')}</button><h1 class="h1" style="font-size:30px">${t}</h1></div>`;
+const head=(title,back,sub)=>`<div class="row sp" style="margin:12px 0 18px">${back?`<button class="ib" data-a="${back}" aria-label="Back">${ic('back')}</button>`:'<span></span>'}<span class="xs mut" style="font-weight:600">${sub||''}</span><span style="width:48px"></span></div>${title?`<h1 class="h1">${title}</h1>`:''}`;
+
+function vOnboard(){
+ const sl=[
+  {h:'Stuck on the road?<br><span style="color:#F46A25">Help is minutes away.</span>',p:'Verified mechanics, towing and car services near you in Thika, day or night.'},
+  {h:'Help you can trust.<br><span style="color:#F46A25">No surprises.</span>',p:''}][S.slide];
+ const feats=[['shield','Every fundi is verified','ID checked and rated by drivers like you.'],['tag','See the price first','You approve every quote before work starts.'],['route','Follow every step','See when your fundi accepts, leaves and arrives.']];
+ return `<div class="row sp" style="margin-top:8px">${logo(118)}<div class="row" style="gap:4px">${themeBtn()}<button data-a="toPhone" style="border:0;background:#fff;color:#2340D0;font-weight:700;font-size:15px;height:44px;padding:0 18px;border-radius:22px">Skip</button></div></div>
+ ${S.slide===0?`<div class="card" style="margin:22px 0;padding:0;overflow:hidden;height:260px;position:relative;background:#E7EBF0;color:#0E1116;border-radius:28px 28px 28px 90px">${mapArt()}<div class="card row" style="position:absolute;left:14px;right:14px;bottom:14px;box-shadow:0 6px 20px rgba(0,0,0,.12);background:#fff;color:#0E1116"><div class="av">KM</div><div style="flex:1"><div style="font-weight:600">Kevin is on the way</div><div class="xs" style="color:#5F6672">Verified mechanic · Makongeni</div></div><span class="badge" style="background:var(--or);color:var(--nv);font-size:14px;padding:8px 11px">6 min</span></div></div>`:''}
+ <h1 class="h1" style="margin-top:${S.slide?'40px':'0'};font-size:34px">${sl.h}</h1>
+ ${sl.p?`<p class="mut" style="margin:12px 0 0">${sl.p}</p>`:`<div class="col" style="margin-top:22px">${feats.map(f=>`<div class="card row feat" style="align-items:flex-start"><div class="ico">${ic(f[0])}</div><div><div style="font-weight:600">${f[1]}</div><div class="sm mut">${f[2]}</div></div></div>`).join('')}</div>`}
+ <div class="col" style="margin-top:28px;align-items:center"><div class="steps" style="width:60px">${[0,1].map(i=>`<i class="${i===S.slide?'on':''}"></i>`).join('')}</div>
+ <button class="btn or" data-a="${S.slide?'toPhone':'next'}">${S.slide?'Continue':'Get started'}</button>
+ <button class="link" data-a="toPhoneProv">I'm a fundi · I offer car services</button></div>`;
+}
+function mapArt(){return `<svg width="100%" height="100%" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="260" style="fill:light-dark(#E7EBF0,#1F232B)"/><g style="fill:light-dark(#DCE2E9,#262B34)"><rect x="24" y="24" width="110" height="70" rx="10"/><rect x="250" y="120" width="120" height="70" rx="10"/></g><path d="M-10 120 L410 70" style="stroke:light-dark(#fff,#30353F)" stroke-width="20"/><path d="M200 -10 L225 270" style="stroke:light-dark(#fff,#30353F)" stroke-width="13"/><path d="M60 150 C120 120 190 130 225 95 S300 50 330 40" fill="none" stroke="#2340D0" stroke-width="5" stroke-linecap="round"/><circle cx="60" cy="150" r="9" fill="#2340D0" stroke="#fff" stroke-width="3"/><g transform="translate(318 12)"><circle cx="12" cy="11" r="10" fill="#F46A25"/><polygon points="3,15 21,15 12,29" fill="#F46A25"/><circle cx="12" cy="11" r="4" fill="#fff"/></g></svg>`}
+
+function vRole(){const t=(k,ttl,sub,i,pts)=>`<button class="card col" data-a="pickRole" data-v="${k}" style="border:0;text-align:left;width:100%;gap:10px;padding:18px;box-shadow:inset 0 0 0 ${S.wantRole===k?'2px var(--blue)':'1.5px var(--line)'}"><div class="row sp"><span class="ico" style="width:52px;height:52px;border-radius:16px;${k==='provider'?'background:#F46A25;color:#fff':''}">${ic(i,26)}</span>${ic('back',20).replace('<svg','<svg style="transform:rotate(180deg)"')}</div><div><div style="font-weight:700;font-size:19px">${ttl}</div><div class="sm mut">${sub}</div></div><div class="xs mut">${pts}</div></button>`;
+ return `${head('How will you use GariFix?','toOnboard')}<p class="mut" style="margin:10px 0 20px">Choose one. You can switch any time in Account.</p>
+ <div class="col">${t('customer','I need car help','Log in as a client (driver or car owner)','route','Request mechanics, towing, tyres and more · Pay after the job')}
+ ${t('provider','I offer car services','Log in as a fundi or garage','wrench','Get jobs near you · Build your profile and reviews')}</div>`}
+function vPhone(){return `${head('Your phone number','toRole')}<div class="chips" role="group" aria-label="Log in as" style="margin:12px 0 6px;background:var(--card);padding:4px;border-radius:24px;display:grid;grid-template-columns:1fr 1fr">${[['customer','Client'],['provider','Fundi']].map(([k,l])=>`<button class="chip" data-a="setRole" data-v="${k}" aria-pressed="${(S.wantRole||'customer')===k}" style="justify-content:center">${l}</button>`).join('')}</div>
+ <p class="mut" style="margin:10px 0 22px">Logging in as a <b style="color:var(--ink)">${S.wantRole==='provider'?'fundi':'client'}</b>. We'll send you a code by SMS. No password needed.</p>
+ <form id="fPhone" class="col"><label class="f" for="ph">Phone number</label>
+ <div class="row in" style="padding:0 16px;gap:10px"><span style="font-weight:600">+254</span><span style="width:1px;height:26px;background:var(--line)"></span><input id="ph" inputmode="numeric" autocomplete="tel-national" placeholder="712 345 678" value="${esc(S.phone)}" style="border:0;outline:0;background:none;font-size:17px;width:100%;height:100%"></div>
+ <div class="row xs mut" style="gap:8px">${ic('shield',16)}Your number is only shared with the fundi or driver on your job.</div>
+ <button class="btn" style="margin-top:14px" type="submit">Send code</button></form>
+ <p class="demo" style="margin-top:16px">Prototype: no SMS is sent yet.</p>`}
+function vCode(){return `${head('Enter the code','toPhone')}<p class="mut" style="margin:10px 0 22px">Sent by SMS to +254 ${esc(S.phone)}</p>
+ <form id="fCode" class="col"><label class="f" for="cd">4-digit code</label><input id="cd" class="in" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="••••" style="font-size:26px;letter-spacing:.5em;text-align:center" value="${esc(S.code)}">
+ <button class="btn" style="margin-top:14px" type="submit">Verify</button></form>
+ <p class="demo" style="margin-top:16px">Prototype: any 4 digits work.</p>`}
+
+function vSetup(){
+ const f=S.form,isP=f.role==='provider';
+ const newRole=S.me&&f.role!==S.me.role;
+ return `${head(newRole?(isP?'Set up your fundi profile':'Set up your client account'):S.me?'Edit profile':'Set up your account',S.me?'toMain':'toCode')}
+ <p class="mut" style="margin:10px 0 18px">${newRole?'Add a few details so clients can find and trust you.':S.me?'Changes save to your account.':'One last step. You can switch later in Account.'}</p>
+ <form id="fSetup" class="col">
+ <div class="grid2">${[['customer','Client · I need help','car'],['provider','Fundi · I offer services','wrench']].map(([k,l,i])=>`<button type="button" class="tile" data-a="role" data-v="${k}" aria-pressed="${f.role===k}" style="${f.role===k?'box-shadow:inset 0 0 0 2px var(--blue);background:var(--tint)':''}"><span class="ico">${ic(i==='car'?'route':i)}</span>${l}</button>`).join('')}</div>
+ <div><label class="f" for="nm">${isP?'Your name or business name':'Your name'}</label><input id="nm" class="in" data-f="name" value="${esc(f.name)}" placeholder="${isP?'e.g. Kevin Auto Garage':'e.g. Wanjiru'}" required></div>
+ ${isP?`<div><span class="f">Services you offer</span><div class="chips">${SERVICES.map(s=>`<button type="button" class="chip" data-a="tg" data-v="services|${s.k}" aria-pressed="${(f.services||[]).includes(s.k)}">${s.l}</button>`).join('')}${(f.extra||[]).map((x,i)=>`<button type="button" class="chip" data-a="delSvc" data-v="${i}" aria-pressed="true" aria-label="Remove ${esc(x)}">${esc(x)} ${ic('x',14,2.4)}</button>`).join('')}${(f.extra||[]).length<10?`<button type="button" class="chip" data-a="otherSvc" style="box-shadow:inset 0 0 0 1.5px var(--blue);color:var(--blue)">${ic('plus',16,2.4)} Other</button>`:''}</div>
+ ${S.addSvc?`<div class="row" style="margin-top:10px;gap:8px"><input id="xs" class="in" maxlength="30" placeholder="e.g. Car AC repair, Wheel alignment" style="flex:1"><button type="button" class="btn sm" data-a="addSvc" style="padding:0 18px">Add</button></div><p class="xs mut" style="margin:6px 4px 0">Type a service that isn't listed. You'll also see "Type my own" requests from drivers.</p>`:''}</div>
+ <div><label class="f" for="bio">About you (shown on your profile)</label><textarea id="bio" class="in" data-f="bio" maxlength="300" placeholder="e.g. Toyota and Nissan specialist, 8 years in Makongeni. Engine, gearbox and diagnostics.">${esc(f.bio||'')}</textarea></div>
+ <div class="grid2"><div><label class="f" for="yr">Years of experience</label><input id="yr" class="in" data-f="years" inputmode="numeric" maxlength="2" value="${esc(f.years||'')}" placeholder="e.g. 8"></div><div><label class="f" for="ws">Workshop</label><input id="ws" class="in" data-f="workshop" maxlength="80" value="${esc(f.workshop||'')}" placeholder="e.g. Makongeni stage"></div></div>
+ <div><label class="f" for="co">Call-out fee in KSh (optional)</label><input id="co" class="in" data-f="callout" inputmode="numeric" value="${esc(f.callout||'')}" placeholder="e.g. 500"><p class="xs mut" style="margin:6px 4px 0">Charged only if a driver refuses the work after your quote. Drivers see it before you arrive.</p></div>
+ <div><span class="f">Areas you cover in Thika</span><div class="chips">${AREAS.map(a=>`<button type="button" class="chip" data-a="tg" data-v="areas|${esc(a)}" aria-pressed="${(f.areas||[]).includes(a)}">${esc(a)}</button>`).join('')}</div></div>`
+ :`<div><label class="f" for="car">Your car (optional)</label><input id="car" class="in" data-f="car" value="${esc(f.car)}" placeholder="e.g. Toyota Fielder, KDA 123A"></div>`}
+ <button class="btn" type="submit" style="margin-top:8px" ${S.pending?'disabled':''}>${S.pending?'Saving…':(S.me?'Save':'Create account')}</button>${S.me?'<button type="button" class="btn ghost" data-a="toMain">Cancel</button>':''}
+ </form>`}
+
+/* customer */
+function vHome(){
+ const a=active(),on=S.provs.filter(p=>p.online).length;
+ const h=new Date().getHours(),g=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
+ return `<div class="hero"><span class="arc" style="width:220px;height:220px;right:-120px;bottom:-110px"></span>
+ <div class="row sp" style="margin:4px 0 20px;position:relative"><div><div class="sm mut">${g}</div><h1 class="t" style="font-size:28px">Hi, ${esc((S.me.name||'').split(' ')[0])}</h1></div><div class="row" style="gap:10px">${logo(84)}${themeBtn()}</div></div>
+ <div style="position:relative"><span class="badge" style="background:rgba(255,255,255,.16);color:#fff"><span style="width:8px;height:8px;border-radius:4px;background:#5BE38A"></span>${on} fundi${on===1?'':'s'} online in Thika</span>
+ <h2 class="t" style="font-size:34px;line-height:1.05;margin-top:12px">Stuck on<br>the road?</h2><p style="margin:6px 0 18px;color:#DCE3FF;font-size:15px;max-width:80%">Send one request and verified fundis nearby can accept it.</p>
+ ${a?`<button class="btn" data-a="openJob" data-v="${esc(a.id)}" style="background:#fff;color:#2340D0;font-weight:700">Follow your request</button>`:`<button class="btn or" data-a="newReq" data-v="mechanic">Get help now</button>`}</div></div>
+ <div style="height:16px"></div>
+ ${a?`<button class="card row" data-a="openJob" data-v="${esc(a.id)}" style="width:100%;border:0;text-align:left;margin-bottom:12px;box-shadow:inset 0 0 0 2px var(--blue)"><div class="ico">${ic('route')}</div><div style="flex:1"><div style="font-weight:600">${esc(SL[a.service]||'Request')} · ${esc(STEPL[a.status])}</div><div class="xs mut">${esc(a.area)} · tap to follow</div></div>${ic('back',20)}</button>`:''}
+ <div class="row sp" style="margin:24px 4px 12px"><h2 class="h2">Services</h2><span class="xs mut">Thika area</span></div>
+ <div class="grid3">${SERVICES.map(s=>`<button class="tile" data-a="newReq" data-v="${s.k}" ${a?'disabled':''}><span class="ico">${ic(s.i)}</span>${s.l}</button>`).join('')}</div>
+ <div class="row sp" style="margin:24px 4px 12px"><h2 class="h2">Fundis near you</h2></div>
+ ${S.provs.length?`<div class="card" style="padding:4px 16px">${S.provs.slice().sort((x,y)=>(y.online?1:0)-(x.online?1:0)).slice(0,6).map(p=>`<button class="li" data-a="prof" data-v="${esc(p.id)}" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;align-items:center"><div class="row">${avatar(p,40)}<div><div style="font-weight:600;font-size:15px">${esc(p.name)} ${p.verified?`<span class="badge b-ok">${ic('shield',12,2.4)}Verified</span>`:''}</div><div class="xs mut row" style="gap:4px">${rating(p.id)?`${starRow(rating(p.id),12)} ${rating(p.id)} · `:''}${esc(svcNames(p).join(', '))}</div></div></div><span class="badge ${p.online?'b-ok':''}" style="${p.online?'':'color:var(--mut)'}">${p.online?'Online':'Offline'}</span></button>`).join('')}</div>`
+ :`<div class="card sm mut">No fundis have joined yet. Share GariFix with mechanics in Thika so they can sign up.</div>`}
+ <div class="row sp" style="margin:24px 4px 6px"><h2 class="h2">Garages listed online</h2></div>
+ <p class="xs mut" style="margin:0 4px 12px">Found in public directories. Not GariFix members and not verified by us. Call them directly.</p>${listedCards(LISTED,'')}`;
+}
+function vRequest(){
+ const s=S.sel,probs=PROBLEMS[s.service]||[];
+ return `${head("What's wrong?",'toMain','Request help')}
+ <form id="fReq" class="col" style="margin-top:16px">
+ <div><span class="f">Service</span><div class="chips">${SERVICES.map(x=>`<button type="button" class="chip" data-a="selSvc" data-v="${x.k}" aria-pressed="${s.service===x.k}">${x.l}</button>`).join('')}</div></div>
+ <div><span class="f">Problem</span><div class="grid2">${probs.map(p=>`<button type="button" class="tile" style="height:64px;justify-content:center;${s.problem===p?'box-shadow:inset 0 0 0 2px var(--blue);background:var(--tint)':''}" data-a="selProb" data-v="${esc(p)}" aria-pressed="${s.problem===p}">${p===OTHER?`<span class="row" style="gap:8px">${ic('plus',18,2.2)}Type my own</span>`:esc(p)}</button>`).join('')}</div>
+ ${s.problem===OTHER?`<div style="margin-top:10px"><label class="f" for="cp">What's the problem?</label><input id="cp" class="in" data-s="custom" value="${esc(s.custom)}" placeholder="e.g. Car jerks when changing gears" maxlength="80" autofocus></div>`:''}</div>
+ <div><label class="f" for="ar">Where are you?</label><select id="ar" class="in" data-s="area" required><option value="">Choose your area</option>${AREAS.map(a=>`<option ${s.area===a?'selected':''}>${esc(a)}</option>`).join('')}</select></div>
+ <div><span class="f">Search for fundis within</span><div class="chips">${RADII.map(k=>`<button type="button" class="chip" data-a="selRad" data-v="${k}" aria-pressed="${(s.radius||5)===k}">${k} km</button>`).join('')}</div></div>
+ <div><label class="f" for="lm">Landmark</label><input id="lm" class="in" data-s="landmark" value="${esc(s.landmark)}" placeholder="e.g. opposite Total petrol station" required></div>
+ <div><label class="f" for="nt">Describe the problem (optional)</label><textarea id="nt" class="in" data-s="note" style="height:110px" placeholder="When did it start? Any sounds, smells or warning lights? Car model and colour help the fundi find you.">${esc(s.note)}</textarea></div>
+ <div class="card row sm" style="align-items:flex-start">${ic('tag',20)}<span class="mut">Fundis covering your area see this request. You see their quote before any work starts.</span></div>
+ <button class="btn" type="submit" ${S.pending||S.readOnly?'disabled':''}>${S.pending?'Sending…':'Send request'}</button><button type="button" class="btn ghost" data-a="toMain">Cancel</button></form>`;
+}
+function listedCards(L,from){return `<div class="col">${L.map(l=>`<div class="card col" style="gap:8px"><div class="row sp" style="align-items:flex-start"><div><div style="font-weight:600">${esc(l.name)}</div><div class="xs mut">${esc(l.addr)}${from?` · ~${km(l.area,from)||1} km`:''}${l.hours?` · ${esc(l.hours)}`:''}</div></div><span class="badge b-warn">Not on GariFix</span></div>
+ <div class="xs mut">${esc(l.services.map(k=>SL[k]).join(', '))} · Source: <a href="${esc(l.src)}" target="_blank" rel="noopener" style="color:var(--blue)">${esc(l.srcName)}</a></div>
+ ${l.phone?`<a class="btn sm" href="tel:+254${esc(l.phone.replace(/^0/,''))}" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none">${ic('phone',18)}Call ${esc(l.phone.replace(/(\d{4})(\d{3})(\d{3})/,'$1 $2 $3'))}</a>`:''}</div>`).join('')}</div>`}
+function stepsBar(st){const i=Math.max(0,FLOW.indexOf({cashpending:'completed',disputed:'completed'}[st]||st));return `<div class="steps">${FLOW.slice(1).map((x,k)=>`<i class="${k<i?'on':''}"></i>`).join('')}</div>`}
+function quoteBlock(r){if(!r.quote)return'';return `<div class="card" style="padding:4px 16px">${r.quote.items.map(it=>`<div class="li"><span>${esc(it.l)}</span><b>${fmt(it.a)}</b></div>`).join('')}</div><div class="card row sp" style="background:var(--ink);color:var(--bg)"><div><div class="xs" style="opacity:.7">Total</div><div class="t" style="font-size:26px">${fmt(r.quote.total)}</div></div><span class="xs row" style="gap:6px;opacity:.85">${ic('shield',16)}${r.payMethod?`Paid by ${r.payMethod==='mpesa'?'M-Pesa':'cash'}`:'You pay after the work'}</span></div>`}
+function vJob(){
+ const r=S.reqs.find(x=>x.id===S.jobId);if(!r)return `${head('Request','toMain')}<p class="mut">Loading…</p>`;
+ const p=r.pid?prov(r.pid):null,rt=r.pid?rating(r.pid):null,since=Date.now()-(r.updatedAt||0);
+ let body='';
+ const codeCard=`<div class="card row sp" style="box-shadow:inset 0 0 0 2px var(--blue)"><div><div class="xs mut" style="font-weight:600">YOUR JOB CODE</div><div class="t" style="font-size:34px;letter-spacing:.18em">${esc(r.code)}</div></div><span class="xs mut" style="max-width:52%;text-align:right">Give it to your fundi only when they are with you. It proves they really arrived.</span></div>`;
+ const safety=`<div class="card row sm" style="gap:10px">${ic('shield',20)}<span style="flex:1">Wait somewhere safe with hazard lights on.</span><a class="link" href="tel:999" style="padding:0 6px">Call 999</a></div>`;
+ if(r.status==='open'&&expired(r)){
+  body=`<div class="card col" style="align-items:center;text-align:center;padding:24px 18px"><h2 class="h2">No fundi accepted yet</h2><p class="sm mut" style="margin:0">Your request was open for 45 minutes. We paused it so fundis don't get stale jobs.</p></div>
+  <button class="btn" data-a="retry">Search again${(r.radius||5)<40?` within ${RADII.find(k=>k>(r.radius||5))} km`:''}</button><button class="btn ghost" data-a="cancel">Cancel request</button>`}
+ else if(r.status==='open'){const rad=r.radius||5,n=S.provs.filter(x=>x.online&&inRange(x,r)).length,nxt=RADII.find(k=>k>rad);
+  const nn=nxt?S.provs.filter(x=>x.online&&inRange(x,{...r,radius:nxt})).length:0;
+  const lst=LISTED.filter(l=>l.services.includes(r.service)&&km(l.area,r.area)<=Math.max(rad,20));
+  body=`<div class="card col" style="align-items:center;text-align:center;padding:28px 18px"><div class="pulse">${ic('search',30)}</div><h2 class="h2">Finding a fundi</h2><p class="sm mut" style="margin:0">${n?`${n} fundi${n>1?'s':''} online within ${rad} km can see your request.`:`No GariFix fundi is online within ${rad} km yet. We'll alert you when one accepts.`}</p><span class="badge b-blue">${ic('pin',12,2.4)}Searching within ${rad} km of ${esc(r.area)}</span></div>
+  ${nxt?`<button class="btn" data-a="expand" data-v="${nxt}">Expand search to ${nxt} km${nn>n?` · ${nn} online`:''}</button>`:`<div class="card sm mut">You're searching the widest area (${rad} km).</div>`}
+  <div class="card row sm">${ic('coins',20)}<span class="mut">No payment now. You only pay after the work is done and you're happy.</span></div>
+  ${lst.length?`<h2 class="h2" style="margin-top:8px">Can't wait? Call a listed garage</h2>${listedCards(lst,r.area)}`:''}
+  <button class="btn ghost" data-a="cancel">Cancel request</button>`}
+ else if(r.status==='cancelled'){body=`<div class="card sm mut">This request was cancelled${r.noWork?' after the quote. No charge.':'.'}</div><button class="btn" data-a="toMain">Back home</button>`}
+ else{
+  const fee=+(p&&p.callout)||0;
+  body=`<div class="card row">${avatar(p||{name:r.pname})}<div style="flex:1"><div style="font-weight:600">${esc(r.pname)} ${p&&p.verified?`<span class="badge b-ok">${ic('shield',12,2.4)}Verified</span>`:`<span class="badge b-warn">Not yet verified</span>`}</div><div class="xs mut">${rt?`★ ${rt} · `:''}${jobs(r.pid)} paid job${jobs(r.pid)===1?'':'s'}${releases(r.pid)?` · ${releases(r.pid)} dropped`:''}</div><div class="xs mut">Call-out fee: ${fee?fmt(fee)+' (only if you refuse the work)':'none'}</div><button class="link" data-a="prof" data-v="${esc(r.pid)}" style="padding:4px 0;min-height:32px;font-size:14px">View profile, photos and reviews</button></div><a class="ib" href="tel:+254${esc(String(r.pphone).replace(/\D/g,''))}" aria-label="Call fundi" style="background:var(--bluebg);color:var(--onp)">${ic('phone')}</a></div>`;
+  if(r.status==='accepted'){body+=`<div class="card sm">Your fundi accepted and is getting ready to leave.</div>${codeCard}`;if(since>STALE)body+=`<div class="card sm" style="background:var(--warnbg);color:var(--warn)">Your fundi hasn't left after 10 minutes.</div><button class="btn" data-a="reassign">Find another fundi</button>`}
+  if(r.status==='enroute'){const late=since>((+r.eta||20)+15)*60000;body+=`<div class="card row sp"><div><div class="sm mut">On the way</div><div class="t" style="font-size:36px">~${esc(r.eta)} min</div></div><span class="xs mut" style="text-align:right">Left ${ago(r.updatedAt)}</span></div>${codeCard}${safety}${late?`<div class="card sm" style="background:var(--warnbg);color:var(--warn)">Your fundi is running late. Call them, or find someone else.</div><button class="btn" data-a="reassign">Find another fundi</button>`:''}`}
+  if(r.status==='arrived')body+=`<div class="card sm" style="background:var(--okbg);color:var(--ok);font-weight:600">${ic('check',18,2.4)} Arrival confirmed with your job code.</div><div class="card sm">${esc(r.pname)} is checking your car. You'll see an itemised quote here before any work starts.</div><button class="btn ghost" data-a="refuse" style="color:var(--warn)">${S.cc==='refuse'?(fee?`Tap again: cancel and pay ${fmt(fee)} call-out`:'Tap again to cancel'):`Cancel${fee?` (${fmt(fee)} call-out fee)`:''}`}</button>`;
+  if(r.status==='quoted')body+=`<h2 class="h2" style="margin-top:6px">Approve the quote</h2>${r.quote&&r.quote.note?`<div class="card sm"><div class="xs mut" style="font-weight:600">DIAGNOSIS</div>${esc(r.quote.note)}</div>`:''}${quoteBlock(r)}
+   <button class="btn" data-a="approve">Approve · pay after the job</button><button class="btn ghost" data-a="decline">Ask for a new quote</button><button class="btn ghost" data-a="refuse" style="color:var(--warn)">${S.cc==='refuse'?(fee?`Tap again: refuse and pay ${fmt(fee)} call-out`:'Tap again to refuse the work'):`Don't do the work${fee?` (${fmt(fee)} call-out fee)`:''}`}</button>`;
+  if(r.status==='approved')body+=`<div class="card sm">Quote approved. ${esc(r.pname)} is fixing your car now. You pay when it's done.</div>${quoteBlock(r)}`;
+  if(r.status==='completed'){body+=`<div class="card sm" style="font-weight:600">${esc(r.pname)} says the work is done${r.quote&&r.quote.calloutOnly?' (call-out fee only)':''}. Check your car, then pay.</div>${quoteBlock(r)}`;
+   body+=S.paying?`<div class="card col" style="align-items:center;text-align:center"><div class="pulse">${ic('phone',28)}</div><b>Check your phone</b><span class="sm mut">Enter your M-Pesa PIN on the prompt sent to +254 ${esc(S.me.phone)}.</span></div><button class="btn ghost" data-a="paycancel">Cancel payment</button>`
+   :S.dispute?`<form id="fDispute" class="col"><label class="f" for="dn">What went wrong?</label><textarea id="dn" class="in" placeholder="e.g. The car still won't start" required></textarea><button class="btn" type="submit">Send to GariFix team</button><button type="button" class="btn ghost" data-a="nodispute">Back</button></form>`
+   :`<button class="btn or" data-a="paympesa">Pay ${fmt(r.quote?.total)} with M-Pesa</button><button class="btn ghost" data-a="paycash">I paid cash</button><button class="link" data-a="dispute" style="color:var(--warn)">Something's wrong? Report before paying</button><p class="demo">Prototype: the M-Pesa prompt is simulated. No money moves.</p>`}
+  if(r.status==='cashpending')body+=`<div class="card sm">Waiting for ${esc(r.pname)} to confirm they received ${fmt(r.quote?.total)} cash.</div>${quoteBlock(r)}`;
+  if(r.status==='disputed')body+=`<div class="card sm" style="background:var(--warnbg);color:var(--warn)"><b>Under review.</b> The GariFix team will call you and ${esc(r.pname)} to sort it out. Don't pay until it's resolved.</div>${r.disputeNote?`<div class="card sm"><div class="xs mut" style="font-weight:600">YOUR REPORT</div>${esc(r.disputeNote)}</div>`:''}`;
+  if(r.status==='paid')body+=`<div class="card sm" style="background:var(--okbg);color:var(--ok);font-weight:600">${ic('check',18,2.4)} Paid. Receipt below.</div>${quoteBlock(r)}${r.rating?`<div class="card col" style="gap:6px"><div class="xs mut" style="font-weight:600">YOUR REVIEW</div>${starRow(r.rating,18)}${r.review?`<div class="sm">${esc(r.review)}</div>`:''}</div>`:`<form id="fReview" class="card col" style="align-items:center;text-align:center"><div style="font-weight:600">How was ${esc(r.pname)}?</div><div class="row" style="gap:2px">${[1,2,3,4,5].map(n=>`<button type="button" class="ib" data-a="star" data-v="${n}" aria-label="${n} star${n>1?'s':''}" aria-pressed="${(S.stars||0)>=n}" style="background:none">${starRow(0,1).slice(0,0)}<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="${(S.stars||0)>=n?'#F46A25':'none'}" stroke="#F46A25" stroke-width="1.6" stroke-linejoin="round"/></svg></button>`).join('')}</div>
+ ${S.stars?`<textarea id="rv" class="in" maxlength="300" placeholder="Tell other drivers what went well (optional)" style="text-align:left">${esc(S.rv||'')}</textarea><button class="btn" type="submit">Post review</button>`:''}</form>`}`;
+  if(['accepted','enroute'].includes(r.status))body+=`<button class="btn ghost" data-a="cancel">${r.status==='enroute'?(S.cc==='cancel'?'Tap again: cancel (counts as a late cancel)':'Cancel request'):'Cancel request'}</button>`;
+ }
+ return `${head('','toMain',esc(SL[r.service])+' · '+esc(r.area))}<h1 class="h1">${esc(expired(r)?'Request paused':STEPL[r.status])}</h1><p class="sm mut" style="margin:6px 0 14px">${esc(r.problem)} · ${esc(r.landmark)}</p>${r.status!=='cancelled'?stepsBar(r.status):''}<div class="col" style="margin-top:16px">${body}</div>`;
+}
+function vActivity(){const L=myReqs();return `${headTab('Activity')}${L.length?`<div class="col">${L.map(r=>`<button class="card row" data-a="openJob" data-v="${esc(r.id)}" style="border:0;text-align:left;width:100%"><div class="ico">${ic((SERVICES.find(s=>s.k===r.service)||{i:'wrench'}).i)}</div><div style="flex:1"><div style="font-weight:600">${esc(SL[r.service])} · ${esc(r.problem)}</div><div class="xs mut">${esc(r.area)} · ${ago(r.createdAt)}</div></div><span class="badge ${r.status==='paid'?'b-ok':r.status==='cancelled'?'':r.status==='disputed'?'b-warn':'b-blue'}">${esc(STEPL[r.status])}</span></button>`).join('')}</div>`:`<div class="card sm mut">Your requests will appear here.</div>`}`}
+
+/* provider */
+function matches(r){return r.status==='open'&&!expired(r)&&!(r.released||[]).includes(S.uid)&&r.cid!==S.uid&&inRange(S.me,r)}
+function vJobs(){
+ const m=S.me,open=S.reqs.filter(matches),mine=S.reqs.filter(r=>r.pid===S.uid&&!ENDED.includes(r.status));
+ return `<div class="row sp" style="margin:10px 0 18px"><div><div class="sm mut">Fundi mode</div><h1 class="t" style="font-size:28px">${esc(m.name)}</h1></div><div class="row" style="gap:10px">${logo(84)}${themeBtn()}</div></div>
+ ${m.verified?'':`<div class="card row sm" style="background:var(--warnbg);color:var(--warn);margin-bottom:12px">${ic('shield',20)}<span>Verification pending. Drivers see "Not yet verified" on your profile until the GariFix team checks your details.</span></div>`}
+ <div class="card row sp" style="${m.online?'background:var(--bluebg);color:var(--onp)':''}"><div><div style="font-weight:700;font-size:18px">${m.online?'You are online':'You are offline'}</div><div class="xs" style="opacity:.8">${m.online?'Drivers in your areas can find you.':'Go online to receive new jobs.'}</div></div>
+ <button role="switch" aria-checked="${!!m.online}" aria-label="Online" data-a="online" style="width:64px;height:36px;border-radius:18px;border:0;padding:3px;background:${m.online?'var(--or)':'var(--line)'};display:flex;justify-content:${m.online?'flex-end':'flex-start'}"><span style="width:30px;height:30px;border-radius:15px;background:#fff;display:block"></span></button></div>
+ ${mine.length?`<div class="row sp" style="margin:24px 4px 12px"><h2 class="h2">Your active jobs</h2></div><div class="col">${mine.map(r=>jobCard(r,false)).join('')}</div>`:''}
+ <div class="row sp" style="margin:24px 4px 12px"><h2 class="h2">New requests</h2><span class="xs mut">In your areas and nearby</span></div>
+ ${!m.online?`<div class="card sm mut">Go online to see new requests in your areas.</div>`:open.length?`<div class="col">${open.map(r=>jobCard(r,true)).join('')}</div>`:`<div class="card sm mut">No open requests in your areas right now. New ones appear here instantly.</div>`}`;
+}
+function jobCard(r,isNew){return `<div class="card col" style="gap:10px"><div class="row sp"><span class="badge b-blue">${esc(SL[r.service])}${r.custom?' · Other':''}</span><span class="xs mut">${ago(r.createdAt)}</span></div>
+ <div><div style="font-weight:600;font-size:17px">${esc(r.problem)}</div><div class="sm mut row" style="gap:6px">${ic('pin',16)}${esc(r.area)} · ~${nearKm(S.me,r.area)||1} km · ${esc(r.landmark)}</div>${r.note?`<div class="sm" style="margin-top:6px">${esc(r.note)}</div>`:''}<div class="xs mut" style="margin-top:6px">${ic('user',14)} ${esc(r.cname)} · ${dLine(r.cid)}</div></div>
+ ${isNew?`<button class="btn sm" style="width:100%" data-a="accept" data-v="${esc(r.id)}" ${S.readOnly?'disabled':''}>Accept job</button>`:`<button class="btn sm ghost" style="width:100%;box-shadow:inset 0 0 0 1.5px var(--line)" data-a="openPJob" data-v="${esc(r.id)}">Open · ${esc(STEPL[r.status])}</button>`}</div>`}
+function vPJob(){
+ const r=S.reqs.find(x=>x.id===S.jobId);if(!r||r.pid!==S.uid)return `${head('Job','toMain')}<p class="mut">This job is no longer yours.</p>`;
+ let act='';const fee=+S.me.callout||0;
+ if(r.status==='accepted')act=`<div class="card sm">Call the driver to confirm, then tell them when you'll arrive.</div><span class="f">How long until you arrive?</span><div class="grid2">${[10,20,30,45].map(m=>`<button class="tile" style="height:60px;justify-content:center" data-a="enroute" data-v="${m}">${m} min</button>`).join('')}</div>`;
+ if(r.status==='enroute')act=`<form id="fArrive" class="col"><label class="f" for="jc">When you reach the driver, ask for their 4-digit job code</label><input id="jc" class="in" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" style="font-size:24px;letter-spacing:.4em;text-align:center"><button class="btn" type="submit">Confirm arrival</button></form><p class="xs mut" style="margin:0">The code proves you're really there and protects you from fake requests.</p>`;
+ if(r.status==='arrived'){act=`<h2 class="h2">Send your quote</h2><form id="fQuote" class="col"><div><label class="f" for="qn">What did you find?</label><textarea id="qn" class="in" placeholder="e.g. Battery is weak and terminals are corroded">${esc(S.qnote||'')}</textarea></div>
+  <span class="f">Items</span>${S.q.map((it,i)=>`<div class="qrow"><input class="in" aria-label="Item ${i+1}" data-q="${i}|l" value="${esc(it.l)}" placeholder="e.g. Labour"><input class="in" aria-label="Amount ${i+1}" inputmode="numeric" data-q="${i}|a" value="${esc(it.a)}" placeholder="KSh"><button type="button" class="ib" data-a="qdel" data-v="${i}" aria-label="Remove item">${ic('x',18)}</button></div>`).join('')}
+  <button type="button" class="link" data-a="qadd" style="align-self:flex-start">+ Add item</button>
+  <div class="card row sp"><span class="mut">Total</span><b class="t" style="font-size:22px" id="qtot">${fmt(S.q.reduce((a,x)=>a+(+x.a||0),0))}</b></div>
+  <p class="xs mut" style="margin:0">${fee?`If the driver refuses the work, they pay your ${fmt(fee)} call-out fee.`:'Tip: set a call-out fee in Edit profile so refused quotes still pay for your trip.'}</p>
+  <button class="btn" type="submit">Send quote to driver</button></form>`}
+ if(r.status==='quoted')act=`<div class="card sm">Waiting for the driver to approve your quote.</div>${quoteBlock(r)}`;
+ if(r.status==='approved')act=`<div class="card sm" style="background:var(--okbg);color:var(--ok);font-weight:600">Quote approved. Do the work, then mark it done so the driver can pay.</div>${quoteBlock(r)}<button class="btn" data-a="done">Work done · ask driver to pay</button>`;
+ if(r.status==='completed')act=`<div class="card sm">Waiting for the driver to check the car and pay ${fmt(r.quote?.total)}.</div>${quoteBlock(r)}`;
+ if(r.status==='cashpending')act=`<div class="card sm" style="font-weight:600">The driver says they paid you ${fmt(r.quote?.total)} in cash.</div><button class="btn" data-a="cashok">Yes, cash received</button><button class="btn ghost" data-a="cashno" style="color:var(--warn)">Not received</button>`;
+ if(r.status==='disputed')act=`<div class="card sm" style="background:var(--warnbg);color:var(--warn)"><b>Under review.</b> The GariFix team will call you and the driver.</div>${r.disputeNote?`<div class="card sm"><div class="xs mut" style="font-weight:600">REPORTED ISSUE</div>${esc(r.disputeNote)}</div>`:''}`;
+ if(r.status==='paid')act=`<div class="card sm" style="background:var(--okbg);color:var(--ok);font-weight:600">Paid by ${r.payMethod==='mpesa'?'M-Pesa':'cash'}${r.rating?` · rated ${'★'.repeat(r.rating)}`:''}</div>${quoteBlock(r)}`;
+ if(r.status==='cancelled')act=`<div class="card sm">${r.noWork?'The driver refused the work. No call-out fee was set.':'The driver cancelled this request.'}</div>`;
+ return `${head('','toMain',esc(SL[r.service])+' job')}<h1 class="h1">${esc(STEPL[r.status])}</h1>${stepsBar(r.status)}
+ <div class="col" style="margin-top:16px"><div class="card col" style="gap:8px"><div class="row"><div class="av">${esc(initials(r.cname))}</div><div style="flex:1"><div style="font-weight:600">${esc(r.cname)}</div><div class="xs mut">${dLine(r.cid)}</div><div class="xs mut">+254 ${esc(r.cphone)}${r.car?' · '+esc(r.car):''}</div></div><a class="ib" href="tel:+254${esc(String(r.cphone).replace(/\D/g,''))}" aria-label="Call driver" style="background:var(--bluebg);color:var(--onp)">${ic('phone')}</a></div>
+ <div class="sm"><b>${esc(r.problem)}</b></div><div class="sm mut row" style="gap:6px">${ic('pin',16)}${esc(r.area)} · ${esc(r.landmark)}</div>${r.note?`<div class="sm">${esc(r.note)}</div>`:''}</div>
+ ${act}${['accepted','enroute','arrived'].includes(r.status)?`<button class="btn ghost" data-a="release">${S.cc==='release'?'Tap again: drop job (shows on your profile)':r.status==='arrived'?"I can't do this job":'Release this job'}</button>`:''}</div>`;
+}
+function vProfile(){
+ const id=S.profId,p=id===S.uid&&S.me?.role==='provider'?{...S.me,id}:prov(id);if(!p)return `${head('Fundi','profBack')}<p class="mut">Profile not found.</p>`;
+ const mine=id===S.uid,rt=rating(id),rv=reviews(id),done=jobs(id),dr=releases(id),photos=p.photos||[];
+ const canUp=mine&&assets;
+ return `${head('','profBack',mine?'Your public profile':'Fundi profile')}
+ <div class="card col" style="align-items:center;text-align:center;gap:6px;padding:22px 16px">
+  <div style="position:relative">${avatar(p,88)}${mine&&canUp?`<label class="ib" style="position:absolute;right:-6px;bottom:-6px;width:36px;height:36px;background:var(--bluebg);color:var(--onp);cursor:pointer" aria-label="Change profile photo">${ic('plus',18,2.4)}<input type="file" accept="image/*" data-up="avatar" hidden></label>`:''}</div>
+  <h1 class="t" style="font-size:24px;margin-top:6px">${esc(p.name)}</h1>
+  <div>${p.verified?`<span class="badge b-ok">${ic('shield',12,2.4)}Verified by GariFix</span>`:`<span class="badge b-warn">Not yet verified</span>`} <span class="badge ${p.online?'b-ok':''}" style="${p.online?'':'color:var(--mut)'}">${p.online?'Online now':'Offline'}</span></div>
+  <div class="row" style="gap:8px;margin-top:4px">${starRow(rt,20)}<b>${rt||'New'}</b><span class="sm mut">(${rv.length} review${rv.length===1?'':'s'})</span></div>
+ </div>
+ <div class="grid3" style="margin-top:10px"><div class="card" style="text-align:center"><div class="t" style="font-size:22px">${done}</div><div class="xs mut">Paid jobs</div></div><div class="card" style="text-align:center"><div class="t" style="font-size:22px">${p.years?esc(p.years):'–'}</div><div class="xs mut">Years exp.</div></div><div class="card" style="text-align:center"><div class="t" style="font-size:22px">${dr}</div><div class="xs mut">Jobs dropped</div></div></div>
+ ${p.bio?`<div class="card sm" style="margin-top:10px"><div class="xs mut" style="font-weight:600;margin-bottom:4px">ABOUT</div>${esc(p.bio)}</div>`:mine?`<div class="card sm mut" style="margin-top:10px">Add a short "About" in Edit profile so drivers know your skills.</div>`:''}
+ <div class="card col" style="margin-top:10px;gap:8px"><div class="xs mut" style="font-weight:600">SERVICES</div><div class="chips">${svcNames(p).map(n=>`<span class="chip" style="min-height:36px;padding:7px 12px;background:var(--tint);color:var(--blue)">${esc(n)}</span>`).join('')}</div>
+  <div class="xs mut" style="font-weight:600;margin-top:4px">AREAS COVERED</div><div class="sm">${esc((p.areas||[]).join(', '))}</div>
+  ${p.workshop?`<div class="xs mut" style="font-weight:600;margin-top:4px">WORKSHOP</div><div class="sm">${esc(p.workshop)}</div>`:''}
+  <div class="xs mut" style="font-weight:600;margin-top:4px">CALL-OUT FEE</div><div class="sm">${+p.callout?fmt(p.callout)+' · only if you refuse the work after the quote':'None'}</div></div>
+ <div class="row sp" style="margin:24px 4px 12px"><h2 class="h2">Work photos</h2><span class="xs mut">${photos.length}/12</span></div>
+ ${photos.length?`<div class="grid3">${photos.map((ph,i)=>`<div style="position:relative"><button class="ph" data-a="photo" data-v="${i}" aria-label="Open photo ${i+1}${ph.cap?': '+esc(ph.cap):''}"><img src="${blobSrc(ph.id)}" alt="${esc(ph.cap||'Work photo')}" loading="lazy"></button>${mine?`<button class="ib" data-a="delphoto" data-v="${i}" aria-label="Remove photo" style="position:absolute;top:6px;right:6px;width:32px;height:32px;opacity:.92">${ic('x',16,2.4)}</button>`:''}</div>`).join('')}</div>`:`<div class="card sm mut">${mine?'Show drivers your best work: before and after photos, your workshop, tools.':'No work photos yet.'}</div>`}
+ ${mine?(canUp?(photos.length<12?`<label class="btn ghost" style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;cursor:pointer;box-shadow:inset 0 0 0 1.5px var(--line)">${S.uploading?'Uploading…':`${ic('plus',18,2.2)}Add work photo`}<input type="file" accept="image/*" data-up="photo" hidden ${S.uploading?'disabled':''}></label>`:''):`<p class="xs mut" style="margin-top:10px">Photo uploads need Contributor access to GariFix.</p>`):''}
+ <div class="row sp" style="margin:24px 4px 12px"><h2 class="h2">Reviews</h2></div>
+ ${rv.length?`<div class="col">${rv.map(r=>`<div class="card col" style="gap:6px"><div class="row sp"><div class="row" style="gap:10px"><div class="av" style="width:36px;height:36px;font-size:13px">${esc(initials(r.cname))}</div><div><div style="font-weight:600;font-size:15px">${esc(String(r.cname||'Driver').split(' ')[0])}</div><div class="xs mut">${esc(SL[r.service])} · ${esc(r.area)}</div></div></div><span class="xs mut">${ago(r.reviewedAt||r.updatedAt)}</span></div>${starRow(r.rating,15)}${r.review?`<div class="sm">${esc(r.review)}</div>`:''}<span class="xs mut row" style="gap:4px">${ic('check',13,2.4)}Verified GariFix job</span></div>`).join('')}</div>`:`<div class="card sm mut">No reviews yet. Only drivers who completed and paid for a job can leave one.</div>`}
+ ${!mine&&S.me?.role==='customer'&&!active()?`<button class="btn or" style="margin-top:16px" data-a="newReq" data-v="${esc((p.services||['mechanic'])[0])}">Request help</button>`:''}`;
+}
+function vEarn(){const d=S.reqs.filter(r=>r.pid===S.uid&&r.status==='paid'),tot=d.reduce((a,r)=>a+(r.quote?.total||0),0),rt=rating(S.uid);
+ const wk=d.filter(r=>Date.now()-(r.updatedAt||0)<7*864e5).reduce((a,r)=>a+(r.quote?.total||0),0);
+ return `${headTab('Earnings')}<div class="card" style="background:var(--ink);color:var(--bg)"><div class="sm" style="opacity:.7">This week</div><div class="t" style="font-size:36px">${fmt(wk)}</div><div class="xs" style="opacity:.7">All time ${fmt(tot)}</div></div>
+ <div class="grid2" style="margin-top:10px"><div class="card"><div class="xs mut">Jobs done</div><div class="t" style="font-size:26px">${d.length}</div></div><div class="card"><div class="xs mut">Rating</div><div class="t" style="font-size:26px">${rt?'★ '+rt:'–'}</div></div></div>
+ <h2 class="h2" style="margin:24px 4px 12px">Completed jobs</h2>${d.length?`<div class="card" style="padding:4px 16px">${d.map(r=>`<div class="li"><div><div style="font-weight:600;font-size:15px">${esc(SL[r.service])} · ${esc(r.area)}</div><div class="xs mut">${ago(r.updatedAt)}</div></div><b>${fmt(r.quote?.total)}</b></div>`).join('')}</div>`:`<div class="card sm mut">Completed jobs and payouts will show here.</div>`}
+ <p class="demo" style="margin-top:14px">Counted only once the driver has paid. Prototype: payments are simulated.</p>`}
+
+/* shared */
+function vAccount(){const m=S.me;return `${headTab('Account')}
+ <div class="card row">${avatar(m,56)}<div style="flex:1"><div style="font-weight:700;font-size:18px">${esc(m.name)}</div><div class="sm mut">+254 ${esc(m.phone)}</div><div class="xs mut">Logged in as ${m.role==='provider'?'a fundi':'a client'}</div></div></div>
+ ${m.role==='provider'?`<div class="card col" style="margin-top:10px;gap:6px"><div class="xs mut" style="font-weight:600">SERVICES</div><div class="sm">${esc(svcNames(m).join(', ')||'None yet')}</div><div class="xs mut" style="font-weight:600;margin-top:6px">AREAS</div><div class="sm">${esc((m.areas||[]).join(', ')||'None yet')}</div></div>`:m.car?`<div class="card sm" style="margin-top:10px">${ic('route',16)} ${esc(m.car)}</div>`:''}
+ <div class="card col" style="margin-top:10px;gap:8px"><div class="xs mut" style="font-weight:600">APPEARANCE</div><div class="chips" role="group" aria-label="Theme">${[['light','Light'],['dark','Dark']].map(([k,l])=>`<button class="chip" data-a="theme" data-v="${k}" aria-pressed="${(document.documentElement.dataset.theme||'system')===k}" style="box-shadow:inset 0 0 0 1.5px var(--line)">${l}</button>`).join('')}</div></div>
+ <div class="col" style="margin-top:14px">${m.role==='provider'?`<button class="btn" data-a="prof" data-v="${esc(S.uid)}">My public profile and photos</button>`:''}<button class="btn ghost" data-a="edit">Edit profile</button>
+ <button class="btn ghost" data-a="switch">${m.role==='provider'?'Switch to client (need car help)':'Switch to fundi (offer services)'}</button>
+ <button class="btn ghost" data-a="intro">Watch the intro again</button>${window.GF_DEMO?`<div class="card col" style="gap:8px;box-shadow:inset 0 0 0 1.5px var(--line)"><div class="xs mut" style="font-weight:600">DEMO MODE</div><div class="sm mut">Data stays on this phone. Use two demo users to play client and fundi on one device. You are demo user ${window.GF_DEMO.uid==='demo-a'?'A':'B'}.</div><button class="btn sm" data-a="demoSwitch" style="width:100%">Switch to demo user ${window.GF_DEMO.uid==='demo-a'?'B':'A'}</button><button class="link" data-a="demoReset" style="color:var(--warn)">Reset demo data</button></div>`:''}
+ <button class="btn ghost" data-a="signout" style="color:var(--warn)">Sign out</button></div>
+ <p class="demo" style="margin-top:18px">GariFix prototype · Thika area</p>`}
+function vAdmin(){const all=S.reqs;return `${headTab('Admin',6)}<p class="sm mut" style="margin:0 0 16px">Only you see this. Verify fundis after checking their ID and workshop.</p>
+ <div class="grid3"><div class="card"><div class="xs mut">Requests</div><div class="t" style="font-size:24px">${all.length}</div></div><div class="card"><div class="xs mut">Open</div><div class="t" style="font-size:24px">${all.filter(r=>r.status==='open').length}</div></div><div class="card"><div class="xs mut">Paid</div><div class="t" style="font-size:24px">${all.filter(r=>r.status==='paid').length}</div></div></div>
+ ${all.filter(r=>r.status==='disputed').length?`<h2 class="h2" style="margin:22px 4px 12px">Disputes</h2><div class="col">${all.filter(r=>r.status==='disputed').map(r=>`<div class="card col" style="gap:8px"><div style="font-weight:600">${esc(r.cname)} vs ${esc(r.pname)} · ${fmt(r.quote?.total)}</div><div class="sm">${esc(r.disputeNote||'')}</div><div class="row"><button class="chip" data-a="resolve" data-v="${esc(r.id)}|completed">Ask driver to pay</button><button class="chip" data-a="resolve" data-v="${esc(r.id)}|cancelled">Close, no payment</button></div></div>`).join('')}</div>`:''}
+ <h2 class="h2" style="margin:22px 4px 12px">Fundis (${S.provs.length})</h2>${S.provs.length?`<div class="col">${S.provs.map(p=>`<div class="card row">${avatar(p,40)}<div style="flex:1"><button class="link" data-a="prof" data-v="${esc(p.id)}" style="padding:0;min-height:28px;font-weight:600;color:var(--ink)">${esc(p.name)}</button><div class="xs mut">+254 ${esc(p.phone)} · ${esc((p.areas||[]).length)} areas · ${jobs(p.id)} jobs</div></div><button class="chip" data-a="verify" data-v="${esc(p.id)}" aria-pressed="${!!p.verified}">${p.verified?'Verified':'Verify'}</button></div>`).join('')}</div>`:`<div class="card sm mut">No fundis yet.</div>`}`}
+function vOffline(){return `<div class="col" style="min-height:70dvh;justify-content:center;text-align:center;align-items:center">${logo(170)}<h1 class="h2">Can't load GariFix right now</h1><p class="sm mut" style="max-width:320px">Open this link while signed in to Claude to use the live app. If you just opened it, wait a moment and check your connection.</p></div>`}
+
+function navHtml(){const P=S.me.role==='provider';const tabs=P?[['jobs','Jobs','list'],['earn','Earnings','coins'],['account','Account','user']]:[['home','Home','home'],['activity','Activity','clock'],['account','Account','user']];if(S.owner)tabs.push(['admin','Admin','cog']);
+ return tabs.map(([k,l,i])=>`<button data-a="tab" data-v="${k}" ${S.tab===k?'aria-current="page"':`aria-label="${l}"`}>${ic(i,22)}${S.tab===k?l:''}</button>`).join('')}
+
+let deferred=false;
+function render(){
+ const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('#app')&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&S._live){deferred=true;return}
+ S._live=false;deferred=false;
+ const v=S.view;let h='';
+ if(v==='boot')return;
+ if(v==='offline')h=vOffline();else if(v==='onboard')h=vOnboard();else if(v==='phone')h=vPhone();else if(v==='role')h=vRole();else if(v==='code')h=vCode();else if(v==='setup')h=vSetup();
+ else if(v==='request')h=vRequest();else if(v==='fprofile')h=vProfile();else if(v==='job')h=vJob();else if(v==='pjob')h=vPJob();
+ else if(v==='main'){const t=S.tab;h=t==='admin'?vAdmin():t==='account'?vAccount():S.me.role==='provider'?(t==='earn'?vEarn():vJobs()):(t==='activity'?vActivity():vHome())}
+ document.body.classList.toggle('blue',['onboard','boot'].includes(v));
+ $('#app').innerHTML=h;
+ const nav=$('#nav');const showNav=v==='main'&&S.me;nav.hidden=!showNav;if(showNav)nav.innerHTML=navHtml();
+}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(deferred)render()},50));
+
+/* ---------- actions ---------- */
+function go(view){if(view!==S.view||view==='main'){try{history.pushState({g:1},'')}catch(e){}}S.view=view;render();scrollTo(0,0)}
+function back(){
+ if(!$('#lb').hidden){$('#lb').hidden=true;return}
+ const v=S.view,ht=S.me?(S.me.role==='provider'?'jobs':'home'):null;
+ if(v==='phone')S.view='role';else if(v==='role'){S.view='onboard';S.slide=1}else if(v==='code')S.view='phone';else if(v==='setup')S.view=S.me?'main':'code';
+ else if(v==='fprofile')S.view=S.profBack&&S.profBack!=='fprofile'?S.profBack:'main';
+ else if(['request','job','pjob'].includes(v))S.view='main';
+ else if(v==='main'&&S.tab!==ht)S.tab=ht;
+ else if(v==='onboard'&&S.slide)S.slide=0;
+ else return;
+ S.paying=false;S.dispute=false;S.cc=null;render();scrollTo(0,0);
+}
+addEventListener('popstate',()=>back());
+function addExtra(v){const x=String(v||'').replace(/\s+/g,' ').trim().slice(0,30);if(!x){toast('Type the service first');return false}const L=S.form.extra||(S.form.extra=[]);if(L.some(y=>y.toLowerCase()===x.toLowerCase())||SERVICES.some(s=>s.l.toLowerCase()===x.toLowerCase())){toast('Already in your list');return true}if(L.length>=10){toast('Up to 10 extra services');return false}L.push(x);return true}
+function startSetup(role){S.form={role:role||(S.me&&S.me.role)||S.wantRole||'customer',name:S.me?.name||'',car:S.me?.car||'',services:S.me?.services?[...S.me.services]:[],areas:S.me?.areas?[...S.me.areas]:[],extra:S.me?.extra?[...S.me.extra]:[],callout:S.me?.callout||'',bio:S.me?.bio||'',years:S.me?.years||'',workshop:S.me?.workshop||''};go('setup')}
+async function upd(id,data){try{await db.doc('requests/'+id).update({...data,updatedAt:Date.now()})}catch(e){fail(e)}}
+async function act(a,v){
+ const r=S.reqs.find(x=>x.id===S.jobId);
+ switch(a){
+ case 'next':S.slide=1;render();break;
+ case 'toOnboard':S.slide=0;go('onboard');break;
+ case 'toPhone':if(S.me&&!S.signedOut){S.view='main';render();scrollTo(0,0);break}go('role');break;
+ case 'toRole':go('role');break;
+ case 'pickRole':S.wantRole=v;go('phone');break;
+ case 'setRole':S.wantRole=v;render();break;
+ case 'toPhoneProv':S.wantRole='provider';if(S.me&&!S.signedOut){act('switchTo','provider');break}go('phone');break;
+ case 'toCode':go('code');break;
+ case 'toMain':S.view='main';if(!S.tab)S.tab=S.me.role==='provider'?'jobs':'home';render();scrollTo(0,0);break;
+ case 'tab':S.tab=v;go('main');break;
+ case 'home':S.tab=S.me.role==='provider'?'jobs':'home';go('main');break;
+ case 'role':S.form.role=v;render();break;
+ case 'otherSvc':S.addSvc=true;render();{const t=$('#xs');if(t)t.focus()}break;
+ case 'addSvc':{const t=$('#xs');if(t&&addExtra(t.value)){S.addSvc=false;render()}break}
+ case 'delSvc':S.form.extra.splice(+v,1);render();break;
+ case 'tg':{const[k,val]=v.split('|');const L=S.form[k]||(S.form[k]=[]);const i=L.indexOf(val);i<0?L.push(val):L.splice(i,1);render();break}
+ case 'newReq':S.sel={service:v,problem:PROBLEMS[v][0],custom:'',area:S.sel.area||'',landmark:'',note:''};go('request');break;
+ case 'selSvc':S.sel.service=v;S.sel.problem=PROBLEMS[v][0];render();break;
+ case 'selRad':S.sel.radius=+v;render();break;
+ case 'selProb':S.sel.problem=v;render();if(v===OTHER){const c=$('#cp');if(c)c.focus()}break;
+ case 'openJob':S.jobId=v;S.cc=null;S.dispute=false;S.stars=0;S.rv='';go('job');break;
+ case 'openPJob':S.jobId=v;S.cc=null;S.q=[{l:'',a:''}];S.qnote='';go('pjob');break;
+ case 'expand':if(r){await upd(r.id,{radius:+v});toast(`Now searching within ${v} km`)}break;
+ case 'cancel':if(r){if(r.status==='enroute'&&S.cc!=='cancel'){S.cc='cancel';render();break}S.cc=null;await upd(r.id,{status:'cancelled',lateCancel:r.status==='enroute'})}break;
+ case 'retry':if(r){const nx=RADII.find(k=>k>(r.radius||5))||r.radius||5;await upd(r.id,{openedAt:Date.now(),radius:nx});toast(`Searching again within ${nx} km`)}break;
+ case 'reassign':if(r){await upd(r.id,{status:'open',openedAt:Date.now(),pid:null,pname:null,pphone:null,eta:null,released:[...(r.released||[]),r.pid]});toast('Looking for another fundi')}break;
+ case 'refuse':if(r){if(S.cc!=='refuse'){S.cc='refuse';render();break}S.cc=null;const f=+((prov(r.pid)||{}).callout)||0;
+  if(f)await upd(r.id,{status:'completed',quote:{items:[{l:'Call-out / inspection fee',a:f}],total:f,note:'Driver chose not to go ahead with the work.',calloutOnly:true}});else await upd(r.id,{status:'cancelled',noWork:true})}break;
+ case 'paycancel':S.paying=false;clearTimeout(S.payT);render();toast('Payment cancelled. You can pay when ready.');break;
+ case 'paympesa':if(r){S.paying=true;render();S.payT=setTimeout(async()=>{if(!S.paying)return;S.paying=false;await upd(r.id,{status:'paid',payMethod:'mpesa',paidAt:Date.now()});toast('Payment received. Thank you!')},2500)}break;
+ case 'paycash':if(r){await upd(r.id,{status:'cashpending',payMethod:'cash'});toast('Waiting for your fundi to confirm')}break;
+ case 'dispute':S.dispute=true;render();break;
+ case 'nodispute':S.dispute=false;render();break;
+ case 'cashok':if(r){await upd(r.id,{status:'paid',paidAt:Date.now()});toast('Job closed. Payment recorded.')}break;
+ case 'cashno':if(r){await upd(r.id,{status:'disputed',disputeNote:'Fundi says the cash payment was not received.'})}break;
+ case 'resolve':{const[id,st]=v.split('|');await upd(id,{status:st});break}
+ case 'approve':if(r)await upd(r.id,{status:'approved'});toast('Approved. You pay after the job is done.');break;
+ case 'decline':if(r)await upd(r.id,{status:'arrived',quote:null,declined:true});toast('Quote declined. The fundi can send a new one.');break;
+ case 'star':S.stars=+v;render();{const t=$('#rv');if(t)t.focus()}break;
+ case 'prof':S.profBack=S.view;S.profId=v;go('fprofile');break;
+ case 'profBack':S.view=S.profBack&&S.profBack!=='fprofile'?S.profBack:'main';render();scrollTo(0,0);break;
+ case 'photo':{const p=S.profId===S.uid?S.me:prov(S.profId);const ph=(p?.photos||[])[+v];if(!ph)break;const lb=$('#lb');lb.innerHTML=`<img src="${blobSrc(ph.id)}" alt="${esc(ph.cap||'Work photo')}">${ph.cap?`<div style="color:#fff;font-weight:600">${esc(ph.cap)}</div>`:''}<button class="btn ghost" data-a="lbclose" style="width:auto;padding:0 28px">Close</button>`;lb.hidden=false;break}
+ case 'lbclose':$('#lb').hidden=true;break;
+ case 'delphoto':{if(S.cc!=='del'+v){S.cc='del'+v;toast('Tap the X again to remove this photo');break}S.cc=null;const L=[...(S.me.photos||[])];const [gone]=L.splice(+v,1);try{await db.doc('profiles/'+S.uid).update({photos:L});if(gone&&assets)assets.delete(gone.id).catch(()=>{})}catch(e){fail(e)}break}
+ case 'online':try{await db.doc('profiles/'+S.uid).update({online:!S.me.online})}catch(e){fail(e)}break;
+ case 'accept':await accept(v);break;
+ case 'enroute':if(r)await upd(r.id,{status:'enroute',eta:+v});break;
+ case 'arrived':if(r)await upd(r.id,{status:'arrived'});S.q=[{l:'',a:''}];break;
+ case 'qadd':S.q.push({l:'',a:''});render();break;
+ case 'qdel':S.q.splice(+v,1);if(!S.q.length)S.q=[{l:'',a:''}];render();break;
+ case 'done':if(r)await upd(r.id,{status:'completed'});toast('Sent. The driver will check and pay.');break;
+ case 'release':if(r){if(S.cc!=='release'){S.cc='release';render();break}S.cc=null;await upd(r.id,{status:'open',openedAt:Date.now(),pid:null,pname:null,pphone:null,eta:null,released:[...(r.released||[]),S.uid]});S.view='main';render()}break;
+ case 'theme':document.documentElement.dataset.theme=v;try{localStorage.setItem('gf-theme-v2',v)}catch(e){}render();break;
+ case 'intro':{S.slide=0;S.view='boot';document.body.classList.add('blue');$('#nav').hidden=true;$('#app').innerHTML=SPLASH;scrollTo(0,0);setTimeout(()=>{S.view='onboard';render()},1800);break}
+ case 'demoSwitch':if(window.GF_DEMO)GF_DEMO.switchUser();break;
+ case 'demoReset':if(window.GF_DEMO){if(S.cc!=='reset'){S.cc='reset';toast('Tap Reset again to delete all demo data');break}GF_DEMO.reset()}break;
+ case 'edit':startSetup();break;
+ case 'switch':case 'switchTo':{const to=a==='switchTo'?v:(S.me.role==='provider'?'customer':'provider');if(to==='provider'&&!(S.me.services||[]).length){startSetup('provider')}else{try{await db.doc('profiles/'+S.uid).update({role:to,online:false});S.tab=to==='provider'?'jobs':'home';S.view='main';render();toast(to==='provider'?'Logged in as a fundi':'Logged in as a client')}catch(e){fail(e)}}break}
+ case 'signout':S.signedOut=true;S.phone='';S.code='';S.slide=0;go('onboard');break;
+ case 'verify':{const p=prov(v);if(p)try{await db.doc('profiles/'+v).update({verified:!p.verified})}catch(e){fail(e)}break}
+ }
+}
+async function shrink(file){try{const bm=await createImageBitmap(file);const m=window.GF_DEMO?720:1600,k=Math.min(1,m/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return await new Promise(res=>c.toBlob(b=>res(b||file),'image/jpeg',window.GF_DEMO?.7:.82))}catch(e){return file}}
+async function upload(file,kind){
+ if(!assets){toast('Photo uploads are not available for your access level');return}
+ if(!/^image\//.test(file.type)){toast('Please choose a photo');return}
+ if(kind==='photo'&&(S.me.photos||[]).length>=12){toast('You can show up to 12 photos');return}
+ S.uploading=true;render();
+ try{const b=await shrink(file);if(b.size>8*1048576){throw{message:'too big'}}const a=await assets.upload(b);
+  if(kind==='avatar'){const old=S.me.avatar;await db.doc('profiles/'+S.uid).update({avatar:a.id});if(old)assets.delete(old).catch(()=>{})}
+  else await db.doc('profiles/'+S.uid).update({photos:[...(S.me.photos||[]),{id:a.id,at:Date.now()}]});
+  toast(kind==='avatar'?'Profile photo updated':'Photo added to your profile');
+ }catch(e){toast(e&&e.code==='quota_exceeded'?'Photo storage is full.':'Could not upload that photo. Try a smaller one.')}
+ S.uploading=false;render();
+}
+async function accept(id){
+ const ref=db.doc('requests/'+id);
+ try{if(!S.me.online){toast('Go online to accept jobs');return}
+  const L=await ref.acquire({holder:S.uid,ttlMs:5000});if(!L.acquired){toast('Another fundi is taking this job.');return}
+  const s=await ref.get();const d=s.data();if(!d||d.status!=='open'){toast('Sorry, this job was just taken.');return}
+  if(S.reqs.filter(x=>x.pid===S.uid&&!ENDED.includes(x.status)&&x.status!=='disputed').length>=2){toast('Finish your current jobs first (2 at a time)');return}
+  await ref.update({status:'accepted',pid:S.uid,pname:S.me.name,pphone:S.me.phone,updatedAt:Date.now()});
+  S.jobId=id;S.q=[{l:'',a:''}];S.qnote='';go('pjob');toast('Job accepted. Call the driver to confirm.');
+ }catch(e){fail(e)}
+}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='xs'){e.preventDefault();act('addSvc');return}if(e.key==='Escape'&&!$('#lb').hidden)$('#lb').hidden=true});
+$('#lb').addEventListener('click',e=>{if(e.target.id==='lb')e.currentTarget.hidden=true});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;e.preventDefault();act(b.dataset.a,b.dataset.v)});
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.id==='ph')S.phone=t.value.replace(/[^\d ]/g,'').slice(0,12);
+ if(t.id==='cd')S.code=t.value.replace(/\D/g,'').slice(0,4);
+ if(t.dataset.f)S.form[t.dataset.f]=t.value;
+ if(t.dataset.s)S.sel[t.dataset.s]=t.value;
+ if(t.id==='qn')S.qnote=t.value;
+ if(t.id==='rv')S.rv=t.value;
+ if(t.dataset.q){const[i,k]=t.dataset.q.split('|');S.q[+i][k]=k==='a'?t.value.replace(/\D/g,''):t.value;if(k==='a'){t.value=S.q[+i].a;const q=$('#qtot');if(q)q.textContent=fmt(S.q.reduce((a,x)=>a+(+x.a||0),0))}}
+});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.up&&t.files&&t.files[0]){upload(t.files[0],t.dataset.up);t.value='';return}if(t.dataset.s)S.sel[t.dataset.s]=t.value});
+document.addEventListener('submit',async e=>{e.preventDefault();const id=e.target.id;
+ if(id==='fPhone'){const d=S.phone.replace(/\D/g,'').replace(/^0/,'');if(!/^[17]\d{8}$/.test(d)){toast('Enter a Kenyan mobile number, e.g. 712 345 678');return}S.phone=d.replace(/(\d{3})(\d{3})(\d{3})/,'$1 $2 $3');go('code')}
+ if(id==='fCode'){if(S.code.length!==4){toast('Enter the 4-digit code');return}S.signedOut=false;if(S.me){if(S.me.phone!==S.phone){try{await db.doc('profiles/'+S.uid).update({phone:S.phone})}catch(e){}}const want=S.wantRole||S.me.role;if(want!==S.me.role){await act('switchTo',want)}else{S.view='main';S.tab=S.me.role==='provider'?'jobs':'home';render()}}else startSetup(S.wantRole||'customer')}
+ if(id==='fSetup'){const f=S.form;if(!String(f.name||'').trim()){toast('Please enter your name');return}
+  {const t=$('#xs');if(t&&t.value.trim())addExtra(t.value)}
+  if(f.role==='provider'&&(!((f.services||[]).length||(f.extra||[]).length)||!(f.areas||[]).length)){toast('Choose or type at least one service, and one area');return}
+  const data={role:f.role,name:f.name.trim().slice(0,60),phone:S.me?.phone||S.phone,car:(f.car||'').slice(0,60),services:f.role==='provider'?f.services:[],areas:f.role==='provider'?f.areas:[],extra:f.role==='provider'?(f.extra||[]).slice(0,10):[],callout:f.role==='provider'?Math.min(5000,+String(f.callout||'').replace(/\D/g,'')||0):0,bio:f.role==='provider'?String(f.bio||'').trim().slice(0,300):'',years:f.role==='provider'?Math.min(60,+String(f.years||'').replace(/\D/g,'')||0)||'':'',workshop:f.role==='provider'?String(f.workshop||'').trim().slice(0,80):'',photos:S.me?.photos||[],avatar:S.me?.avatar||'',online:S.me?.online||false,verified:S.me?.verified||false,createdAt:S.me?.createdAt||Date.now()};
+  S.pending=true;render();try{await db.doc('profiles/'+S.uid).set(data);S.pending=false;S.view='main';S.tab=f.role==='provider'?'jobs':'home';render();toast(S.me?'Saved':'Welcome to GariFix!')}catch(err){S.pending=false;fail(err)}}
+ if(id==='fReq'){const s=S.sel;const prob=s.problem===OTHER?String(s.custom||'').trim().slice(0,80):s.problem;if(!prob){toast('Type the problem in a few words');return}if(!s.area){toast('Choose your area');return}if(!s.landmark.trim()){toast('Add a landmark so the fundi can find you');return}
+  S.pending=true;render();try{const ref=await db.collection('requests').add({cid:S.uid,cname:S.me.name,cphone:S.me.phone,car:S.me.car||'',service:s.service,problem:prob,custom:s.problem===OTHER,radius:s.radius||5,area:s.area,landmark:s.landmark.trim().slice(0,120),note:s.note.trim().slice(0,300),status:'open',code:String(1000+Math.floor(Math.random()*9000)),createdAt:Date.now(),openedAt:Date.now(),updatedAt:Date.now()});S.pending=false;S.jobId=ref.id;go('job')}catch(err){S.pending=false;fail(err)}}
+ if(id==='fArrive'){const v=($('#jc')||{}).value||'';const r=S.reqs.find(x=>x.id===S.jobId);if(!r)return;if(v.replace(/\D/g,'')!==String(r.code)){S.tries=(S.tries||0)+1;toast(S.tries>=3?'Wrong code 3 times. Call the driver to check.':'That code is not right. Ask the driver again.');return}S.tries=0;await upd(r.id,{status:'arrived',arrivedAt:Date.now()});S.q=[{l:'',a:''}];toast('Arrival confirmed')}
+ if(id==='fReview'){const r=S.reqs.find(x=>x.id===S.jobId);if(!r||!S.stars)return;await upd(r.id,{rating:S.stars,review:String(($('#rv')||{}).value||'').trim().slice(0,300),reviewedAt:Date.now()});S.stars=0;toast('Thanks! Your review is on their profile.')}
+ if(id==='fDispute'){const v=(($('#dn')||{}).value||'').trim();const r=S.reqs.find(x=>x.id===S.jobId);if(!v){toast('Tell us what went wrong');return}if(r){S.dispute=false;await upd(r.id,{status:'disputed',disputeNote:v.slice(0,300)});toast('Sent. The GariFix team will call you.')}}
+ if(id==='fQuote'){const items=S.q.filter(x=>x.l.trim()&&+x.a>0).map(x=>({l:x.l.trim().slice(0,60),a:+x.a}));if(!items.length){toast('Add at least one item with an amount');return}
+  const r=S.reqs.find(x=>x.id===S.jobId);if(r){await upd(r.id,{status:'quoted',quote:{items,total:items.reduce((a,x)=>a+x.a,0),note:(S.qnote||'').trim().slice(0,300)}});toast('Quote sent to the driver')}}
+});
+
+/* ---------- live data ---------- */
+let prevStatus={},prevMatch=new Set(),firstReq=true;
+async function boot(){
+ const t0=Date.now();
+ const timer=setTimeout(()=>{if(S.view==='boot'){S.view='offline';render()}},10000);
+ db=await claude.use('db');user=await claude.use('user');claude.use('assets').then(a=>{assets=a;if(S.view==='fprofile')render()});
+ if(!db||!user){clearTimeout(timer);S.view='offline';render();return}
+ S.uid=await user.id();try{S.owner=(await user.isOwner())??false}catch(e){}
+ if(!S.uid){clearTimeout(timer);S.view='offline';render();return}
+ try{const cw=await user.can('data.write');if(cw===false)S.readOnly=true}catch(e){}
+ db.doc('profiles/'+S.uid).onSnapshot(s=>{clearTimeout(timer);S.me=s.exists?s.data():null;
+  if(S.view==='boot'){const wait=1600-(Date.now()-t0);if(wait>0){setTimeout(()=>{if(S.view==='boot'){S.view=S.me?'main':'onboard';S._live=false;render()}},wait)}else S.view=S.me?'main':'onboard';}
+  if(S.me&&!S.tab)S.tab=S.me.role==='provider'?'jobs':'home';
+  if(S.me&&S.view==='main'&&S.me.role==='provider'&&!['jobs','earn','account','admin'].includes(S.tab))S.tab='jobs';
+  if(S.me&&S.view==='main'&&S.me.role==='customer'&&!['home','activity','account','admin'].includes(S.tab))S.tab='home';
+  S._live=true;render()},e=>{clearTimeout(timer);S.view='offline';render()});
+ db.collection('requests').orderBy('createdAt','desc').limit(300).onSnapshot(s=>{
+  const L=s.docs.map(d=>({id:d.id,...d.data()}));
+  if(!firstReq&&S.me){for(const r of L){const p=prevStatus[r.id];
+   if(r.cid===S.uid&&p&&p!==r.status){const m={accepted:`${r.pname} accepted your request`,enroute:`${r.pname} is on the way (~${r.eta} min)`,arrived:`${r.pname} has arrived`,quoted:'Your quote is ready to approve',completed:'Work done. Check your car, then pay.',paid:'Payment confirmed. Please rate your fundi.',open:'Finding another fundi for you…'}[r.status];if(m)toast(m)}
+   if(S.me.role==='provider'&&S.me.online&&matches(r)&&!prevMatch.has(r.id))toast(`New ${SL[r.service].toLowerCase()} request in ${r.area}`);
+   if(r.pid===S.uid&&p&&p!==r.status){const m={approved:'The driver approved your quote',paid:`Paid: ${fmt(r.quote?.total)}`,cashpending:'The driver says they paid cash. Please confirm.',disputed:'The driver reported a problem. GariFix will call you.'}[r.status];if(m)toast(m)}
+   if(r.pid===S.uid&&p&&p!==r.status&&r.status==='cancelled')toast('The driver cancelled the job');}}
+  prevStatus=Object.fromEntries(L.map(r=>[r.id,r.status]));prevMatch=new Set(S.me&&S.me.role==='provider'?L.filter(matches).map(r=>r.id):[]);firstReq=false;S.reqs=L;S._live=true;render()},e=>{toast('Live updates stopped. Reopen the app to reconnect.')});
+ db.collection('profiles').where('role','==','provider').onSnapshot(s=>{S.provs=s.docs.map(d=>({id:d.id,...d.data()}));S._live=true;render()},()=>{});
+}
+boot();
+setInterval(()=>{if(S.me&&['job','pjob','main'].includes(S.view)){S._live=true;render()}},30000);
+}
+</script>
+</body>
+</html>
