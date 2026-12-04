@@ -85,7 +85,7 @@ body.blue .dots i{background:#fff}body.blue .dots i:nth-child(3){background:#F46
 body.blue .feat{background:rgba(255,255,255,.1);color:#fff}body.blue .feat .ico{background:#F46A25;color:#fff}body.blue .feat .mut{color:#DCE3FF}
 .hero{background:#2340D0;color:#fff;margin:-20px -18px 0;padding:22px 18px 24px;border-radius:0 0 34px 34px;position:relative;overflow:hidden}
 .hero .mut{color:#C9D3FF}.hero .logo{--logo:#fff}.hero .ib{background:rgba(255,255,255,.14);color:#fff}
-.pill{display:inline-flex;align-items:center;gap:6px;background:#F46A25;color:#fff;font-weight:700;font-size:13px;padding:6px 12px;border-radius:999px}
+.pill{white-space:nowrap;flex:none;display:inline-flex;align-items:center;gap:6px;background:#F46A25;color:#fff;font-weight:700;font-size:13px;padding:6px 12px;border-radius:999px}
 .splash{min-height:calc(100dvh - 130px);overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;position:relative}
 .splash-in{animation:rise .7s cubic-bezier(.2,.8,.2,1) both}
 @keyframes rise{from{opacity:0;transform:translateY(14px) scale(.96)}}
@@ -182,10 +182,10 @@ const jobs=pid=>S.reqs.filter(x=>x.pid===pid&&x.status==='paid').length;
 const starRow=(n,sz=16)=>`<span class="stars" aria-label="${n?n+' out of 5 stars':'No ratings yet'}">${[1,2,3,4,5].map(i=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="${i<=Math.round(+n||0)?'#F46A25':'none'}" stroke="#F46A25" stroke-width="1.6" stroke-linejoin="round"/></svg>`).join('')}</span>`;
 const reviews=pid=>S.reqs.filter(x=>x.pid===pid&&x.rating).sort((a,b)=>(b.reviewedAt||b.updatedAt||0)-(a.reviewedAt||a.updatedAt||0));
 const avatar=(p,sz=48)=>p&&p.avatar?`<img src="${blobSrc(p.avatar)}" alt="" style="width:${sz}px;height:${sz}px;border-radius:${sz/2}px;object-fit:cover;flex:none">`:`<div class="av" style="width:${sz}px;height:${sz}px;border-radius:${sz/2}px;font-size:${Math.round(sz/3)}px">${esc(initials(p?p.name:'?'))}</div>`;
-const releases=pid=>S.reqs.filter(x=>(x.released||[]).includes(pid)).length;
-const dStats=cid=>{const L=S.reqs.filter(x=>x.cid===cid);return{paid:L.filter(x=>x.status==='paid').length,late:L.filter(x=>x.lateCancel).length}};
+const releases=pid=>S.reqs.filter(x=>(x.released||[]).includes(pid)&&!(x.noPenalty||[]).includes(pid)).length;
+const dStats=cid=>{const L=S.reqs.filter(x=>x.cid===cid);return{paid:L.filter(x=>x.status==='paid').length,late:L.filter(x=>x.lateCancel).length,unreach:L.reduce((a,x)=>a+(x.unreachable||0),0)}};
 const expired=r=>r.status==='open'&&Date.now()-(r.openedAt||r.createdAt)>EXPIRE;
-const dLine=cid=>{const d=dStats(cid);return `${d.paid} paid job${d.paid===1?'':'s'}${d.late?` · <span style="color:var(--warn)">${d.late} late cancel${d.late>1?'s':''}</span>`:' · no late cancels'}`};
+const dLine=cid=>{const d=dStats(cid);return `${d.paid} paid job${d.paid===1?'':'s'}${d.late?` · <span style="color:var(--warn)">${d.late} late cancel${d.late>1?'s':''}</span>`:' · no late cancels'}${d.unreach?` · <span style="color:var(--warn)">${d.unreach} unreachable</span>`:''}`};
 const myReqs=()=>S.reqs.filter(r=>r.cid===S.uid);
 const active=()=>myReqs().find(r=>!ENDED.includes(r.status));
 const prov=id=>S.provs.find(p=>p.id===id);
@@ -304,7 +304,15 @@ function vJob(){
  else{
   const fee=+(p&&p.callout)||0;
   body=`<div class="card row">${avatar(p||{name:r.pname})}<div style="flex:1"><div style="font-weight:600">${esc(r.pname)} ${p&&p.verified?`<span class="badge b-ok">${ic('shield',12,2.4)}Verified</span>`:`<span class="badge b-warn">Not yet verified</span>`}</div><div class="xs mut">${rt?`★ ${rt} · `:''}${jobs(r.pid)} paid job${jobs(r.pid)===1?'':'s'}${releases(r.pid)?` · ${releases(r.pid)} dropped`:''}</div><div class="xs mut">Call-out fee: ${fee?fmt(fee)+' (only if you refuse the work)':'none'}</div><button class="link" data-a="prof" data-v="${esc(r.pid)}" style="padding:4px 0;min-height:32px;font-size:14px">View profile, photos and reviews</button></div><a class="ib" href="tel:+254${esc(String(r.pphone).replace(/\D/g,''))}" aria-label="Call fundi" style="background:var(--bluebg);color:var(--onp)">${ic('phone')}</a></div>`;
-  if(r.status==='accepted'){body+=`<div class="card sm">Your fundi accepted and is getting ready to leave.</div>${codeCard}`;if(since>STALE)body+=`<div class="card sm" style="background:var(--warnbg);color:var(--warn)">Your fundi hasn't left after 10 minutes.</div><button class="btn" data-a="reassign">Find another fundi</button>`}
+  if(r.status==='accepted'){const tel=String(r.pphone||'').replace(/\D/g,'');
+   body+=`<div class="card col" style="gap:10px;box-shadow:inset 0 0 0 2px var(--or)"><div class="row" style="gap:10px"><span class="pill">Step 1</span><b>Talk before ${esc(r.pname)} leaves</b></div>
+   <div class="sm mut">Confirm where you are and the problem on the phone. Your fundi can't start the journey until you both confirm the call.</div>
+   <a class="btn" href="tel:+254${esc(tel)}" style="display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none">${ic('phone',20)}Call ${esc(r.pname)}</a>
+   ${r.callC?`<div class="card sm" style="background:var(--okbg);color:var(--ok);font-weight:600;padding:12px">${ic('check',16,2.4)} You confirmed: still at ${esc(r.landmark)}, ${esc(r.area)}</div>`
+   :S.moveEdit?`<form id="fMove" class="col" style="gap:8px"><label class="f" for="mar">Where are you now?</label><select id="mar" class="in">${AREAS.map(a=>`<option ${a===r.area?'selected':''}>${esc(a)}</option>`).join('')}</select><input id="mlm" class="in" value="${esc(r.landmark)}" maxlength="120" aria-label="Landmark"><button class="btn" type="submit">Update location</button><button type="button" class="btn ghost" data-a="moveCancel">Back</button></form>`
+   :`<button class="btn or" data-a="callOk">We spoke · I'm at ${esc(r.landmark)}</button><button class="link" data-a="moveEdit" style="align-self:center">I've moved, update my location</button>`}
+   <div class="xs mut">${r.callF?`${ic('check',13,2.4)} ${esc(r.pname)} confirmed the call.`:`Waiting for ${esc(r.pname)} to confirm the call.`}</div></div>${codeCard}`;
+   if(Date.now()-(r.acceptedAt||r.updatedAt||0)>STALE)body+=`<div class="card sm" style="background:var(--warnbg);color:var(--warn)">Your fundi hasn't started the journey after 10 minutes.</div><button class="btn" data-a="reassign">Find another fundi</button>`}
   if(r.status==='enroute'){const late=since>((+r.eta||20)+15)*60000;body+=`<div class="card row sp"><div><div class="sm mut">On the way</div><div class="t" style="font-size:36px">~${esc(r.eta)} min</div></div><span class="xs mut" style="text-align:right">Left ${ago(r.updatedAt)}</span></div>${codeCard}${safety}${late?`<div class="card sm" style="background:var(--warnbg);color:var(--warn)">Your fundi is running late. Call them, or find someone else.</div><button class="btn" data-a="reassign">Find another fundi</button>`:''}`}
   if(r.status==='arrived')body+=`<div class="card sm" style="background:var(--okbg);color:var(--ok);font-weight:600">${ic('check',18,2.4)} Arrival confirmed with your job code.</div><div class="card sm">${esc(r.pname)} is checking your car. You'll see an itemised quote here before any work starts.</div><button class="btn ghost" data-a="refuse" style="color:var(--warn)">${S.cc==='refuse'?(fee?`Tap again: cancel and pay ${fmt(fee)} call-out`:'Tap again to cancel'):`Cancel${fee?` (${fmt(fee)} call-out fee)`:''}`}</button>`;
   if(r.status==='quoted')body+=`<h2 class="h2" style="margin-top:6px">Approve the quote</h2>${r.quote&&r.quote.note?`<div class="card sm"><div class="xs mut" style="font-weight:600">DIAGNOSIS</div>${esc(r.quote.note)}</div>`:''}${quoteBlock(r)}
@@ -342,21 +350,29 @@ function jobCard(r,isNew){return `<div class="card col" style="gap:10px"><div cl
 function vPJob(){
  const r=S.reqs.find(x=>x.id===S.jobId);if(!r||r.pid!==S.uid)return `${head('Job','toMain')}<p class="mut">This job is no longer yours.</p>`;
  let act='';const fee=+S.me.callout||0;
- if(r.status==='accepted')act=`<div class="card sm">Call the driver to confirm, then tell them when you'll arrive.</div><span class="f">How long until you arrive?</span><div class="grid2">${[10,20,30,45].map(m=>`<button class="tile" style="height:60px;justify-content:center" data-a="enroute" data-v="${m}">${m} min</button>`).join('')}</div>`;
- if(r.status==='enroute')act=`<form id="fArrive" class="col"><label class="f" for="jc">When you reach the driver, ask for their 4-digit job code</label><input id="jc" class="in" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" style="font-size:24px;letter-spacing:.4em;text-align:center"><button class="btn" type="submit">Confirm arrival</button></form><p class="xs mut" style="margin:0">The code proves you're really there and protects you from fake requests.</p>`;
+ if(r.status==='accepted'){const tel=String(r.cphone||'').replace(/\D/g,''),both=r.callF&&r.callC,waited=Date.now()-(r.acceptedAt||r.updatedAt||0)>STALE;
+  act=`<div class="card col" style="gap:10px;box-shadow:inset 0 0 0 2px var(--or)"><div class="row" style="gap:10px"><span class="pill">Before you leave</span></div>
+  <div class="row" style="gap:10px;align-items:flex-start"><span class="badge ${r.callF?'b-ok':'b-blue'}">1</span><div style="flex:1"><b>Call ${esc(r.cname)}</b><div class="sm mut">Confirm the exact spot, the problem and that they'll wait.</div></div></div>
+  <a class="btn" href="tel:+254${esc(tel)}" style="display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none">${ic('phone',20)}Call +254 ${esc(r.cphone)}</a>
+  ${r.callF?`<div class="sm" style="color:var(--ok);font-weight:600">${ic('check',16,2.4)} You confirmed the call</div>`:`<button class="btn ghost" data-a="callF" style="box-shadow:inset 0 0 0 1.5px var(--line)">I called · details confirmed</button>`}
+  <div class="row" style="gap:10px;align-items:flex-start"><span class="badge ${r.callC?'b-ok':'b-blue'}">2</span><div style="flex:1"><b>Client confirms</b><div class="sm ${r.callC?'':'mut'}" style="${r.callC?'color:var(--ok);font-weight:600':''}">${r.callC?`Confirmed: at ${esc(r.landmark)}, ${esc(r.area)}`:'Waiting for the client to confirm in the app.'}</div></div></div></div>
+  ${both?`<span class="f">Start the journey: how long until you arrive?</span><div class="grid2">${[10,20,30,45].map(m=>`<button class="tile" style="height:60px;justify-content:center" data-a="enroute" data-v="${m}">${m} min</button>`).join('')}</div>`
+  :`<div class="card sm mut">The journey unlocks once you've both confirmed the call. This protects your time and fuel.</div>`}
+  ${!r.callC&&waited?`<button class="btn ghost" data-a="unreach" style="color:var(--warn)">${S.cc==='unreach'?'Tap again: client unreachable, release (no penalty)':'Client not answering? Release without penalty'}</button>`:''}`}
+ if(r.status==='enroute')act=`<form id="fArrive" class="col"><label class="f" for="jc">When you reach the client, ask for their 4-digit job code</label><input id="jc" class="in" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" style="font-size:24px;letter-spacing:.4em;text-align:center"><button class="btn" type="submit">Confirm arrival</button></form><p class="xs mut" style="margin:0">The code proves you're really there and protects you from fake requests.</p>`;
  if(r.status==='arrived'){act=`<h2 class="h2">Send your quote</h2><form id="fQuote" class="col"><div><label class="f" for="qn">What did you find?</label><textarea id="qn" class="in" placeholder="e.g. Battery is weak and terminals are corroded">${esc(S.qnote||'')}</textarea></div>
   <span class="f">Items</span>${S.q.map((it,i)=>`<div class="qrow"><input class="in" aria-label="Item ${i+1}" data-q="${i}|l" value="${esc(it.l)}" placeholder="e.g. Labour"><input class="in" aria-label="Amount ${i+1}" inputmode="numeric" data-q="${i}|a" value="${esc(it.a)}" placeholder="KSh"><button type="button" class="ib" data-a="qdel" data-v="${i}" aria-label="Remove item">${ic('x',18)}</button></div>`).join('')}
   <button type="button" class="link" data-a="qadd" style="align-self:flex-start">+ Add item</button>
   <div class="card row sp"><span class="mut">Total</span><b class="t" style="font-size:22px" id="qtot">${fmt(S.q.reduce((a,x)=>a+(+x.a||0),0))}</b></div>
-  <p class="xs mut" style="margin:0">${fee?`If the driver refuses the work, they pay your ${fmt(fee)} call-out fee.`:'Tip: set a call-out fee in Edit profile so refused quotes still pay for your trip.'}</p>
+  <p class="xs mut" style="margin:0">${fee?`If the client refuses the work, they pay your ${fmt(fee)} call-out fee.`:'Tip: set a call-out fee in Edit profile so refused quotes still pay for your trip.'}</p>
   <button class="btn" type="submit">Send quote to driver</button></form>`}
- if(r.status==='quoted')act=`<div class="card sm">Waiting for the driver to approve your quote.</div>${quoteBlock(r)}`;
- if(r.status==='approved')act=`<div class="card sm" style="background:var(--okbg);color:var(--ok);font-weight:600">Quote approved. Do the work, then mark it done so the driver can pay.</div>${quoteBlock(r)}<button class="btn" data-a="done">Work done · ask driver to pay</button>`;
- if(r.status==='completed')act=`<div class="card sm">Waiting for the driver to check the car and pay ${fmt(r.quote?.total)}.</div>${quoteBlock(r)}`;
- if(r.status==='cashpending')act=`<div class="card sm" style="font-weight:600">The driver says they paid you ${fmt(r.quote?.total)} in cash.</div><button class="btn" data-a="cashok">Yes, cash received</button><button class="btn ghost" data-a="cashno" style="color:var(--warn)">Not received</button>`;
- if(r.status==='disputed')act=`<div class="card sm" style="background:var(--warnbg);color:var(--warn)"><b>Under review.</b> The GariFix team will call you and the driver.</div>${r.disputeNote?`<div class="card sm"><div class="xs mut" style="font-weight:600">REPORTED ISSUE</div>${esc(r.disputeNote)}</div>`:''}`;
+ if(r.status==='quoted')act=`<div class="card sm">Waiting for the client to approve your quote.</div>${quoteBlock(r)}`;
+ if(r.status==='approved')act=`<div class="card sm" style="background:var(--okbg);color:var(--ok);font-weight:600">Quote approved. Do the work, then mark it done so the client can pay.</div>${quoteBlock(r)}<button class="btn" data-a="done">Work done · ask client to pay</button>`;
+ if(r.status==='completed')act=`<div class="card sm">Waiting for the client to check the car and pay ${fmt(r.quote?.total)}.</div>${quoteBlock(r)}`;
+ if(r.status==='cashpending')act=`<div class="card sm" style="font-weight:600">The client says they paid you ${fmt(r.quote?.total)} in cash.</div><button class="btn" data-a="cashok">Yes, cash received</button><button class="btn ghost" data-a="cashno" style="color:var(--warn)">Not received</button>`;
+ if(r.status==='disputed')act=`<div class="card sm" style="background:var(--warnbg);color:var(--warn)"><b>Under review.</b> The GariFix team will call you and the client.</div>${r.disputeNote?`<div class="card sm"><div class="xs mut" style="font-weight:600">REPORTED ISSUE</div>${esc(r.disputeNote)}</div>`:''}`;
  if(r.status==='paid')act=`<div class="card sm" style="background:var(--okbg);color:var(--ok);font-weight:600">Paid by ${r.payMethod==='mpesa'?'M-Pesa':'cash'}${r.rating?` · rated ${'★'.repeat(r.rating)}`:''}</div>${quoteBlock(r)}`;
- if(r.status==='cancelled')act=`<div class="card sm">${r.noWork?'The driver refused the work. No call-out fee was set.':'The driver cancelled this request.'}</div>`;
+ if(r.status==='cancelled')act=`<div class="card sm">${r.noWork?'The client refused the work. No call-out fee was set.':'The client cancelled this request.'}</div>`;
  return `${head('','toMain',esc(SL[r.service])+' job')}<h1 class="h1">${esc(STEPL[r.status])}</h1>${stepsBar(r.status)}
  <div class="col" style="margin-top:16px"><div class="card col" style="gap:8px"><div class="row"><div class="av">${esc(initials(r.cname))}</div><div style="flex:1"><div style="font-weight:600">${esc(r.cname)}</div><div class="xs mut">${dLine(r.cid)}</div><div class="xs mut">+254 ${esc(r.cphone)}${r.car?' · '+esc(r.car):''}</div></div><a class="ib" href="tel:+254${esc(String(r.cphone).replace(/\D/g,''))}" aria-label="Call driver" style="background:var(--bluebg);color:var(--onp)">${ic('phone')}</a></div>
  <div class="sm"><b>${esc(r.problem)}</b></div><div class="sm mut row" style="gap:6px">${ic('pin',16)}${esc(r.area)} · ${esc(r.landmark)}</div>${r.note?`<div class="sm">${esc(r.note)}</div>`:''}</div>
@@ -391,7 +407,7 @@ function vEarn(){const d=S.reqs.filter(r=>r.pid===S.uid&&r.status==='paid'),tot=
  return `${headTab('Earnings')}<div class="card" style="background:var(--ink);color:var(--bg)"><div class="sm" style="opacity:.7">This week</div><div class="t" style="font-size:36px">${fmt(wk)}</div><div class="xs" style="opacity:.7">All time ${fmt(tot)}</div></div>
  <div class="grid2" style="margin-top:10px"><div class="card"><div class="xs mut">Jobs done</div><div class="t" style="font-size:26px">${d.length}</div></div><div class="card"><div class="xs mut">Rating</div><div class="t" style="font-size:26px">${rt?'★ '+rt:'–'}</div></div></div>
  <h2 class="h2" style="margin:24px 4px 12px">Completed jobs</h2>${d.length?`<div class="card" style="padding:4px 16px">${d.map(r=>`<div class="li"><div><div style="font-weight:600;font-size:15px">${esc(SL[r.service])} · ${esc(r.area)}</div><div class="xs mut">${ago(r.updatedAt)}</div></div><b>${fmt(r.quote?.total)}</b></div>`).join('')}</div>`:`<div class="card sm mut">Completed jobs and payouts will show here.</div>`}
- <p class="demo" style="margin-top:14px">Counted only once the driver has paid. Prototype: payments are simulated.</p>`}
+ <p class="demo" style="margin-top:14px">Counted only once the client has paid. Prototype: payments are simulated.</p>`}
 
 /* shared */
 function vAccount(){const m=S.me;return `${headTab('Account')}
@@ -405,7 +421,7 @@ function vAccount(){const m=S.me;return `${headTab('Account')}
  <p class="demo" style="margin-top:18px">GariFix prototype · Thika area</p>`}
 function vAdmin(){const all=S.reqs;return `${headTab('Admin',6)}<p class="sm mut" style="margin:0 0 16px">Only you see this. Verify fundis after checking their ID and workshop.</p>
  <div class="grid3"><div class="card"><div class="xs mut">Requests</div><div class="t" style="font-size:24px">${all.length}</div></div><div class="card"><div class="xs mut">Open</div><div class="t" style="font-size:24px">${all.filter(r=>r.status==='open').length}</div></div><div class="card"><div class="xs mut">Paid</div><div class="t" style="font-size:24px">${all.filter(r=>r.status==='paid').length}</div></div></div>
- ${all.filter(r=>r.status==='disputed').length?`<h2 class="h2" style="margin:22px 4px 12px">Disputes</h2><div class="col">${all.filter(r=>r.status==='disputed').map(r=>`<div class="card col" style="gap:8px"><div style="font-weight:600">${esc(r.cname)} vs ${esc(r.pname)} · ${fmt(r.quote?.total)}</div><div class="sm">${esc(r.disputeNote||'')}</div><div class="row"><button class="chip" data-a="resolve" data-v="${esc(r.id)}|completed">Ask driver to pay</button><button class="chip" data-a="resolve" data-v="${esc(r.id)}|cancelled">Close, no payment</button></div></div>`).join('')}</div>`:''}
+ ${all.filter(r=>r.status==='disputed').length?`<h2 class="h2" style="margin:22px 4px 12px">Disputes</h2><div class="col">${all.filter(r=>r.status==='disputed').map(r=>`<div class="card col" style="gap:8px"><div style="font-weight:600">${esc(r.cname)} vs ${esc(r.pname)} · ${fmt(r.quote?.total)}</div><div class="sm">${esc(r.disputeNote||'')}</div><div class="row"><button class="chip" data-a="resolve" data-v="${esc(r.id)}|completed">Ask client to pay</button><button class="chip" data-a="resolve" data-v="${esc(r.id)}|cancelled">Close, no payment</button></div></div>`).join('')}</div>`:''}
  <h2 class="h2" style="margin:22px 4px 12px">Fundis (${S.provs.length})</h2>${S.provs.length?`<div class="col">${S.provs.map(p=>`<div class="card row">${avatar(p,40)}<div style="flex:1"><button class="link" data-a="prof" data-v="${esc(p.id)}" style="padding:0;min-height:28px;font-weight:600;color:var(--ink)">${esc(p.name)}</button><div class="xs mut">+254 ${esc(p.phone)} · ${esc((p.areas||[]).length)} areas · ${jobs(p.id)} jobs</div></div><button class="chip" data-a="verify" data-v="${esc(p.id)}" aria-pressed="${!!p.verified}">${p.verified?'Verified':'Verify'}</button></div>`).join('')}</div>`:`<div class="card sm mut">No fundis yet.</div>`}`}
 function vOffline(){return `<div class="col" style="min-height:70dvh;justify-content:center;text-align:center;align-items:center">${logo(170)}<h1 class="h2">Can't load GariFix right now</h1><p class="sm mut" style="max-width:320px">Open this link while signed in to Claude to use the live app. If you just opened it, wait a moment and check your connection.</p></div>`}
 
@@ -467,12 +483,12 @@ async function act(a,v){
  case 'selSvc':S.sel.service=v;S.sel.problem=PROBLEMS[v][0];render();break;
  case 'selRad':S.sel.radius=+v;render();break;
  case 'selProb':S.sel.problem=v;render();if(v===OTHER){const c=$('#cp');if(c)c.focus()}break;
- case 'openJob':S.jobId=v;S.cc=null;S.dispute=false;S.stars=0;S.rv='';go('job');break;
+ case 'openJob':S.jobId=v;S.cc=null;S.moveEdit=false;S.dispute=false;S.stars=0;S.rv='';go('job');break;
  case 'openPJob':S.jobId=v;S.cc=null;S.q=[{l:'',a:''}];S.qnote='';go('pjob');break;
  case 'expand':if(r){await upd(r.id,{radius:+v});toast(`Now searching within ${v} km`)}break;
  case 'cancel':if(r){if(r.status==='enroute'&&S.cc!=='cancel'){S.cc='cancel';render();break}S.cc=null;await upd(r.id,{status:'cancelled',lateCancel:r.status==='enroute'})}break;
  case 'retry':if(r){const nx=RADII.find(k=>k>(r.radius||5))||r.radius||5;await upd(r.id,{openedAt:Date.now(),radius:nx});toast(`Searching again within ${nx} km`)}break;
- case 'reassign':if(r){await upd(r.id,{status:'open',openedAt:Date.now(),pid:null,pname:null,pphone:null,eta:null,released:[...(r.released||[]),r.pid]});toast('Looking for another fundi')}break;
+ case 'reassign':if(r){await upd(r.id,{status:'open',openedAt:Date.now(),pid:null,pname:null,pphone:null,eta:null,callF:false,callC:false,released:[...(r.released||[]),r.pid]});toast('Looking for another fundi')}break;
  case 'refuse':if(r){if(S.cc!=='refuse'){S.cc='refuse';render();break}S.cc=null;const f=+((prov(r.pid)||{}).callout)||0;
   if(f)await upd(r.id,{status:'completed',quote:{items:[{l:'Call-out / inspection fee',a:f}],total:f,note:'Driver chose not to go ahead with the work.',calloutOnly:true}});else await upd(r.id,{status:'cancelled',noWork:true})}break;
  case 'paycancel':S.paying=false;clearTimeout(S.payT);render();toast('Payment cancelled. You can pay when ready.');break;
@@ -493,12 +509,17 @@ async function act(a,v){
  case 'delphoto':{if(S.cc!=='del'+v){S.cc='del'+v;toast('Tap the X again to remove this photo');break}S.cc=null;const L=[...(S.me.photos||[])];const [gone]=L.splice(+v,1);try{await db.doc('profiles/'+S.uid).update({photos:L});if(gone&&assets)assets.delete(gone.id).catch(()=>{})}catch(e){fail(e)}break}
  case 'online':try{await db.doc('profiles/'+S.uid).update({online:!S.me.online})}catch(e){fail(e)}break;
  case 'accept':await accept(v);break;
- case 'enroute':if(r)await upd(r.id,{status:'enroute',eta:+v});break;
+ case 'callOk':if(r){await upd(r.id,{callC:true});toast('Thanks! Your fundi can now start the journey.')}break;
+ case 'callF':if(r){await upd(r.id,{callF:true});toast(r.callC?'Both confirmed. Start the journey.':'Waiting for the client to confirm.')}break;
+ case 'moveEdit':S.moveEdit=true;render();break;
+ case 'moveCancel':S.moveEdit=false;render();break;
+ case 'unreach':if(r){if(S.cc!=='unreach'){S.cc='unreach';render();break}S.cc=null;await upd(r.id,{status:'open',openedAt:Date.now(),pid:null,pname:null,pphone:null,eta:null,callF:false,callC:false,released:[...(r.released||[]),S.uid],noPenalty:[...(r.noPenalty||[]),S.uid],unreachable:(r.unreachable||0)+1});S.view='main';render();toast('Released. This is not counted against you.')}break;
+ case 'enroute':if(r&&!(r.callF&&r.callC)){toast('Confirm the call with the client first');break}if(r)await upd(r.id,{status:'enroute',eta:+v});break;
  case 'arrived':if(r)await upd(r.id,{status:'arrived'});S.q=[{l:'',a:''}];break;
  case 'qadd':S.q.push({l:'',a:''});render();break;
  case 'qdel':S.q.splice(+v,1);if(!S.q.length)S.q=[{l:'',a:''}];render();break;
- case 'done':if(r)await upd(r.id,{status:'completed'});toast('Sent. The driver will check and pay.');break;
- case 'release':if(r){if(S.cc!=='release'){S.cc='release';render();break}S.cc=null;await upd(r.id,{status:'open',openedAt:Date.now(),pid:null,pname:null,pphone:null,eta:null,released:[...(r.released||[]),S.uid]});S.view='main';render()}break;
+ case 'done':if(r)await upd(r.id,{status:'completed'});toast('Sent. The client will check and pay.');break;
+ case 'release':if(r){if(S.cc!=='release'){S.cc='release';render();break}S.cc=null;await upd(r.id,{status:'open',openedAt:Date.now(),pid:null,pname:null,pphone:null,eta:null,callF:false,callC:false,released:[...(r.released||[]),S.uid]});S.view='main';render()}break;
  case 'theme':document.documentElement.dataset.theme=v;try{localStorage.setItem('gf-theme-v2',v)}catch(e){}render();break;
  case 'intro':{S.slide=0;S.view='boot';document.body.classList.add('blue');$('#nav').hidden=true;$('#app').innerHTML=SPLASH;scrollTo(0,0);setTimeout(()=>{S.view='onboard';render()},1800);break}
  case 'demoSwitch':if(window.GF_DEMO)GF_DEMO.switchUser();break;
@@ -528,8 +549,8 @@ async function accept(id){
   const L=await ref.acquire({holder:S.uid,ttlMs:5000});if(!L.acquired){toast('Another fundi is taking this job.');return}
   const s=await ref.get();const d=s.data();if(!d||d.status!=='open'){toast('Sorry, this job was just taken.');return}
   if(S.reqs.filter(x=>x.pid===S.uid&&!ENDED.includes(x.status)&&x.status!=='disputed').length>=2){toast('Finish your current jobs first (2 at a time)');return}
-  await ref.update({status:'accepted',pid:S.uid,pname:S.me.name,pphone:S.me.phone,updatedAt:Date.now()});
-  S.jobId=id;S.q=[{l:'',a:''}];S.qnote='';go('pjob');toast('Job accepted. Call the driver to confirm.');
+  await ref.update({status:'accepted',pid:S.uid,pname:S.me.name,pphone:S.me.phone,callF:false,callC:false,acceptedAt:Date.now(),updatedAt:Date.now()});
+  S.jobId=id;S.q=[{l:'',a:''}];S.qnote='';go('pjob');toast('Job accepted. Call the client before you leave.');
  }catch(e){fail(e)}
 }
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='xs'){e.preventDefault();act('addSvc');return}if(e.key==='Escape'&&!$('#lb').hidden)$('#lb').hidden=true});
@@ -555,15 +576,17 @@ document.addEventListener('submit',async e=>{e.preventDefault();const id=e.targe
   S.pending=true;render();try{await db.doc('profiles/'+S.uid).set(data);S.pending=false;S.view='main';S.tab=f.role==='provider'?'jobs':'home';render();toast(S.me?'Saved':'Welcome to GariFix!')}catch(err){S.pending=false;fail(err)}}
  if(id==='fReq'){const s=S.sel;const prob=s.problem===OTHER?String(s.custom||'').trim().slice(0,80):s.problem;if(!prob){toast('Type the problem in a few words');return}if(!s.area){toast('Choose your area');return}if(!s.landmark.trim()){toast('Add a landmark so the fundi can find you');return}
   S.pending=true;render();try{const ref=await db.collection('requests').add({cid:S.uid,cname:S.me.name,cphone:S.me.phone,car:S.me.car||'',service:s.service,problem:prob,custom:s.problem===OTHER,radius:s.radius||5,area:s.area,landmark:s.landmark.trim().slice(0,120),note:s.note.trim().slice(0,300),status:'open',code:String(1000+Math.floor(Math.random()*9000)),createdAt:Date.now(),openedAt:Date.now(),updatedAt:Date.now()});S.pending=false;S.jobId=ref.id;go('job')}catch(err){S.pending=false;fail(err)}}
- if(id==='fArrive'){const v=($('#jc')||{}).value||'';const r=S.reqs.find(x=>x.id===S.jobId);if(!r)return;if(v.replace(/\D/g,'')!==String(r.code)){S.tries=(S.tries||0)+1;toast(S.tries>=3?'Wrong code 3 times. Call the driver to check.':'That code is not right. Ask the driver again.');return}S.tries=0;await upd(r.id,{status:'arrived',arrivedAt:Date.now()});S.q=[{l:'',a:''}];toast('Arrival confirmed')}
+ if(id==='fMove'){const r=S.reqs.find(x=>x.id===S.jobId);const ar=($('#mar')||{}).value,lm=String(($('#mlm')||{}).value||'').trim();if(!r)return;if(!lm){toast('Add a landmark');return}
+  S.moveEdit=false;await upd(r.id,{area:ar,landmark:lm.slice(0,120),callF:false,callC:true,moved:true});toast('Location updated. Your fundi needs to confirm the new spot.')}
+ if(id==='fArrive'){const v=($('#jc')||{}).value||'';const r=S.reqs.find(x=>x.id===S.jobId);if(!r)return;if(v.replace(/\D/g,'')!==String(r.code)){S.tries=(S.tries||0)+1;toast(S.tries>=3?'Wrong code 3 times. Call the client to check.':'That code is not right. Ask the client again.');return}S.tries=0;await upd(r.id,{status:'arrived',arrivedAt:Date.now()});S.q=[{l:'',a:''}];toast('Arrival confirmed')}
  if(id==='fReview'){const r=S.reqs.find(x=>x.id===S.jobId);if(!r||!S.stars)return;await upd(r.id,{rating:S.stars,review:String(($('#rv')||{}).value||'').trim().slice(0,300),reviewedAt:Date.now()});S.stars=0;toast('Thanks! Your review is on their profile.')}
  if(id==='fDispute'){const v=(($('#dn')||{}).value||'').trim();const r=S.reqs.find(x=>x.id===S.jobId);if(!v){toast('Tell us what went wrong');return}if(r){S.dispute=false;await upd(r.id,{status:'disputed',disputeNote:v.slice(0,300)});toast('Sent. The GariFix team will call you.')}}
  if(id==='fQuote'){const items=S.q.filter(x=>x.l.trim()&&+x.a>0).map(x=>({l:x.l.trim().slice(0,60),a:+x.a}));if(!items.length){toast('Add at least one item with an amount');return}
-  const r=S.reqs.find(x=>x.id===S.jobId);if(r){await upd(r.id,{status:'quoted',quote:{items,total:items.reduce((a,x)=>a+x.a,0),note:(S.qnote||'').trim().slice(0,300)}});toast('Quote sent to the driver')}}
+  const r=S.reqs.find(x=>x.id===S.jobId);if(r){await upd(r.id,{status:'quoted',quote:{items,total:items.reduce((a,x)=>a+x.a,0),note:(S.qnote||'').trim().slice(0,300)}});toast('Quote sent to the client')}}
 });
 
 /* ---------- live data ---------- */
-let prevStatus={},prevMatch=new Set(),firstReq=true;
+let prevStatus={},prevCall={},prevMatch=new Set(),firstReq=true;
 async function boot(){
  const t0=Date.now();
  const timer=setTimeout(()=>{if(S.view==='boot'){S.view='offline';render()}},10000);
@@ -581,11 +604,13 @@ async function boot(){
  db.collection('requests').orderBy('createdAt','desc').limit(300).onSnapshot(s=>{
   const L=s.docs.map(d=>({id:d.id,...d.data()}));
   if(!firstReq&&S.me){for(const r of L){const p=prevStatus[r.id];
-   if(r.cid===S.uid&&p&&p!==r.status){const m={accepted:`${r.pname} accepted your request`,enroute:`${r.pname} is on the way (~${r.eta} min)`,arrived:`${r.pname} has arrived`,quoted:'Your quote is ready to approve',completed:'Work done. Check your car, then pay.',paid:'Payment confirmed. Please rate your fundi.',open:'Finding another fundi for you…'}[r.status];if(m)toast(m)}
+   if(r.cid===S.uid&&p&&p!==r.status){const m={accepted:`${r.pname} accepted. Call them to confirm before they leave.`,enroute:`${r.pname} is on the way (~${r.eta} min)`,arrived:`${r.pname} has arrived`,quoted:'Your quote is ready to approve',completed:'Work done. Check your car, then pay.',paid:'Payment confirmed. Please rate your fundi.',open:'Finding another fundi for you…'}[r.status];if(m)toast(m)}
    if(S.me.role==='provider'&&S.me.online&&matches(r)&&!prevMatch.has(r.id))toast(`New ${SL[r.service].toLowerCase()} request in ${r.area}`);
-   if(r.pid===S.uid&&p&&p!==r.status){const m={approved:'The driver approved your quote',paid:`Paid: ${fmt(r.quote?.total)}`,cashpending:'The driver says they paid cash. Please confirm.',disputed:'The driver reported a problem. GariFix will call you.'}[r.status];if(m)toast(m)}
-   if(r.pid===S.uid&&p&&p!==r.status&&r.status==='cancelled')toast('The driver cancelled the job');}}
-  prevStatus=Object.fromEntries(L.map(r=>[r.id,r.status]));prevMatch=new Set(S.me&&S.me.role==='provider'?L.filter(matches).map(r=>r.id):[]);firstReq=false;S.reqs=L;S._live=true;render()},e=>{toast('Live updates stopped. Reopen the app to reconnect.')});
+   if(r.pid===S.uid&&prevCall[r.id]&&!prevCall[r.id].c&&r.callC)toast(r.moved?`${r.cname} moved to ${r.landmark}. Please confirm the new spot.`:`${r.cname} confirmed the call`);
+   if(r.cid===S.uid&&prevCall[r.id]&&!prevCall[r.id].f&&r.callF)toast(`${r.pname} confirmed the call`);
+   if(r.pid===S.uid&&p&&p!==r.status){const m={approved:'The client approved your quote',paid:`Paid: ${fmt(r.quote?.total)}`,cashpending:'The client says they paid cash. Please confirm.',disputed:'The client reported a problem. GariFix will call you.'}[r.status];if(m)toast(m)}
+   if(r.pid===S.uid&&p&&p!==r.status&&r.status==='cancelled')toast('The client cancelled the job');}}
+  prevStatus=Object.fromEntries(L.map(r=>[r.id,r.status]));prevCall=Object.fromEntries(L.map(r=>[r.id,{c:!!r.callC,f:!!r.callF}]));prevMatch=new Set(S.me&&S.me.role==='provider'?L.filter(matches).map(r=>r.id):[]);firstReq=false;S.reqs=L;S._live=true;render()},e=>{toast('Live updates stopped. Reopen the app to reconnect.')});
  db.collection('profiles').where('role','==','provider').onSnapshot(s=>{S.provs=s.docs.map(d=>({id:d.id,...d.data()}));S._live=true;render()},()=>{});
 }
 boot();
