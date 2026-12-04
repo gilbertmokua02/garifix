@@ -25,6 +25,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#F2F3F5,#0E1116);--card:light-dark(#FFFFFF,#181B22);--ink:light-dark(#0E1116,#F2F3F5);--mut:light-dark(#5F6672,#A0A7B3);--line:light-dark(#E6E8EC,#272B34);--blue:light-dark(#2340D0,#8A9DFF);--bluebg:#2340D0;--onp:#FFFFFF;--tint:light-dark(#E9EDFC,#1C2452);--or:#F46A25;--nv:#0B1A5E;--logo:light-dark(#2340D0,#FFFFFF);--ok:light-dark(#127A3E,#5BD48A);--okbg:light-dark(#E3F5EA,#123222);--warn:light-dark(#9A4A08,#F5B26B);--warnbg:light-dark(#FDEEDD,#3A2410);--nav:#0E1116}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+svg{flex:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.t{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;margin:0;text-wrap:balance}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -408,7 +409,7 @@ function vAdmin(){const all=S.reqs;return `${headTab('Admin',6)}<p class="sm mut
  <h2 class="h2" style="margin:22px 4px 12px">Fundis (${S.provs.length})</h2>${S.provs.length?`<div class="col">${S.provs.map(p=>`<div class="card row">${avatar(p,40)}<div style="flex:1"><button class="link" data-a="prof" data-v="${esc(p.id)}" style="padding:0;min-height:28px;font-weight:600;color:var(--ink)">${esc(p.name)}</button><div class="xs mut">+254 ${esc(p.phone)} · ${esc((p.areas||[]).length)} areas · ${jobs(p.id)} jobs</div></div><button class="chip" data-a="verify" data-v="${esc(p.id)}" aria-pressed="${!!p.verified}">${p.verified?'Verified':'Verify'}</button></div>`).join('')}</div>`:`<div class="card sm mut">No fundis yet.</div>`}`}
 function vOffline(){return `<div class="col" style="min-height:70dvh;justify-content:center;text-align:center;align-items:center">${logo(170)}<h1 class="h2">Can't load GariFix right now</h1><p class="sm mut" style="max-width:320px">Open this link while signed in to Claude to use the live app. If you just opened it, wait a moment and check your connection.</p></div>`}
 
-function navHtml(){const P=S.me.role==='provider';const tabs=P?[['jobs','Jobs','list'],['earn','Earnings','coins'],['account','Account','user']]:[['home','Home','home'],['activity','Activity','clock'],['account','Account','user']];if(S.owner)tabs.push(['admin','Admin','cog']);
+function navHtml(){const P=S.me.role==='provider';const tabs=P?[['jobs','Jobs','list'],['earn','Earnings','coins'],['account','Account','user']]:[['home','Home','home'],['activity','Activity','clock'],['account','Account','user']];if(S.owner)tabs.push(['admin','Admin','shield']);
  return tabs.map(([k,l,i])=>`<button data-a="tab" data-v="${k}" ${S.tab===k?'aria-current="page"':`aria-label="${l}"`}>${ic(i,22)}${S.tab===k?l:''}</button>`).join('')}
 
 let deferred=false;
