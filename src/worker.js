@@ -1,0 +1,50 @@
+// Cloudflare entry point: /api/* goes to the GariFix Hub (a Durable Object); everything else is the app.
+import { DurableObject } from "cloudflare:workers";
+import { HubCore } from "./hub.js";
+
+export class Hub extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    const sockets = {
+      list: () => ctx.getWebSockets(),
+      attachment: ws => ws.deserializeAttachment(),
+      accept: (uid, payload) => {
+        const pair = new WebSocketPair();
+        const [client, server] = Object.values(pair);
+        ctx.acceptWebSocket(server);
+        server.serializeAttachment({ uid });
+        server.send(JSON.stringify({ t: "sync", sync: payload() }));
+        return new Response(null, { status: 101, webSocket: client });
+      },
+    };
+    ctx.blockConcurrencyWhile(async () => { this.core = new HubCore(ctx.storage.sql, env, sockets); });
+  }
+  async fetch(request) { return this.core.handle(request); }
+  async webSocketMessage(ws, message) {
+    if (message === "ping") { ws.send("pong"); return; }
+    if (message === "sync") { const a = ws.deserializeAttachment(); if (a && a.uid) ws.send(JSON.stringify({ t: "sync", sync: this.core.payload(a.uid) })); }
+  }
+  async webSocketClose(ws, code, reason, wasClean) { try { ws.close(code, reason); } catch (e) { try { ws.close(); } catch (_) {} } }
+  async webSocketError(ws) { try { ws.close(); } catch (_) {} }
+}
+
+const SECURITY = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "geolocation=(self), camera=(self), microphone=()",
+  "x-frame-options": "DENY",
+};
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/")) {
+      const stub = env.HUB.get(env.HUB.idFromName("main"));
+      return stub.fetch(request);
+    }
+    const res = await env.ASSETS.fetch(request);
+    const out = new Response(res.body, res);
+    for (const [k, v] of Object.entries(SECURITY)) out.headers.set(k, v);
+    return out;
+  },
+};

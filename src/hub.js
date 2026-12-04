@@ -1,0 +1,401 @@
+// GariFix backend logic: one Durable Object ("Hub") that stores all data in SQLite,
+// checks every change on the server, and pushes live updates to phones over WebSockets.
+// This file has no Cloudflare-only imports so it can also be tested in Node.
+
+export const AREAS = ["Thika Town CBD","Section 9","Blue Post / Chania","Makongeni","Kiandutu","Landless","Ngoingwa","Kiganjo","Thika Superhighway","Witeithie","Gatuanyaga","Gatundu","Juja","Ruiru"];
+export const SERVICES = ["mechanic","towing","tyres","battery","electrical","body"];
+const RADII = [5, 10, 20, 40];
+const ETAS = [10, 20, 30, 45];
+const ACTIVE = ["open","accepted","enroute","arrived","quoted","approved","completed","cashpending","disputed"];
+const MIN = 60000;
+const OTP_TTL = 10 * MIN, SESSION_TTL = 90 * 24 * 60 * MIN;
+
+class ApiError extends Error {
+  constructor(status, code, message, extra) { super(message); this.status = status; this.code = code; this.extra = extra || {}; }
+}
+const bad = (code, message, extra) => new ApiError(400, code, message, extra);
+
+const str = (v, max) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+const longStr = (v, max) => String(v ?? "").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").trim().slice(0, max);
+const intIn = (v, lo, hi) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
+const firstName = n => str(n, 60).split(" ")[0] || "Client";
+
+export function normPhone(p) {
+  let d = String(p ?? "").replace(/\D/g, "");
+  if (d.startsWith("254")) d = d.slice(3); else if (d.startsWith("0")) d = d.slice(1);
+  return /^[17]\d{8}$/.test(d) ? "254" + d : null;
+}
+const localFmt = p => { const d = String(p).slice(3); return d.replace(/(\d{3})(\d{3})(\d{3})/, "$1 $2 $3"); };
+
+function cleanLoc(l, now) {
+  if (!l || typeof l !== "object") return null;
+  const lat = Number(l.lat), lng = Number(l.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -5 || lat > 5.5 || lng < 33.5 || lng > 42) return null;
+  const out = { lat: Math.round(lat * 1e5) / 1e5, lng: Math.round(lng * 1e5) / 1e5, at: now };
+  const acc = intIn(l.acc, 0, 100000); if (acc != null) out.acc = acc;
+  return out;
+}
+
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+export function rand(bytes) { const a = new Uint8Array(bytes); crypto.getRandomValues(a); return hex(a); }
+function digits(n) { const a = new Uint32Array(n); crypto.getRandomValues(a); return [...a].map(x => x % 10).join(""); }
+async function sha(s) { return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))); }
+
+function b64(buf) { const a = new Uint8Array(buf); let s = ""; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); }
+function unb64(s) { const bin = atob(s); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
+
+const JSONH = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: JSONH });
+
+export class HubCore {
+  // sql: { exec(query, ...binds) -> cursor with toArray() }
+  // sockets: { list() -> [ws], accept(ws, attachment) }
+  constructor(sql, env, sockets, fetchImpl) {
+    this.sql = sql; this.env = env || {}; this.sockets = sockets; this.fetch_ = fetchImpl || ((...a) => fetch(...a));
+    this.limits = new Map();
+    this.migrate();
+  }
+
+  migrate() {
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, phone TEXT UNIQUE NOT NULL, created INTEGER NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS profiles(uid TEXT PRIMARY KEY, data TEXT NOT NULL, role TEXT, updated INTEGER NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS sessions(th TEXT PRIMARY KEY, uid TEXT NOT NULL, exp INTEGER NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS otps(phone TEXT PRIMARY KEY, ch TEXT NOT NULL, exp INTEGER NOT NULL, tries INTEGER NOT NULL, sent_at INTEGER NOT NULL, hour_start INTEGER NOT NULL, sends INTEGER NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS requests(id TEXT PRIMARY KEY, cid TEXT NOT NULL, pid TEXT, status TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL)`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS req_created ON requests(created)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS photos(id TEXT PRIMARY KEY, uid TEXT NOT NULL, type TEXT NOT NULL, b64 TEXT NOT NULL, created INTEGER NOT NULL)`);
+  }
+
+  // ---------- small DB helpers
+  q(query, ...b) { return this.sql.exec(query, ...b).toArray(); }
+  one(query, ...b) { return this.q(query, ...b)[0] || null; }
+  user(uid) { return this.one(`SELECT * FROM users WHERE id=?`, uid); }
+  profile(uid) { const r = this.one(`SELECT data FROM profiles WHERE uid=?`, uid); return r ? JSON.parse(r.data) : null; }
+  saveProfile(uid, p) { this.sql.exec(`INSERT INTO profiles(uid,data,role,updated) VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET data=excluded.data, role=excluded.role, updated=excluded.updated`, uid, JSON.stringify(p), p.role || null, Date.now()); }
+  getReq(id) { const r = this.one(`SELECT data FROM requests WHERE id=?`, id); return r ? JSON.parse(r.data) : null; }
+  saveReq(r) { this.sql.exec(`INSERT INTO requests(id,cid,pid,status,data,created,updated) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET pid=excluded.pid, status=excluded.status, data=excluded.data, updated=excluded.updated`, r.id, r.cid, r.pid || null, r.status, JSON.stringify(r), r.createdAt, r.updatedAt); }
+  isAdmin(uid) { const u = uid && this.user(uid); if (!u) return false; return String(this.env.ADMIN_PHONES || "").split(/[\s,]+/).map(normPhone).filter(Boolean).includes(u.phone); }
+
+  limit(key, max, windowMs) {
+    const now = Date.now(); const e = this.limits.get(key);
+    if (!e || now - e.start > windowMs) { this.limits.set(key, { start: now, n: 1 }); return true; }
+    if (e.n >= max) return false; e.n++; return true;
+  }
+
+  async auth(req, url) {
+    const h = req.headers.get("authorization") || "";
+    const tok = h.startsWith("Bearer ") ? h.slice(7).trim() : (url.searchParams.get("t") || "");
+    if (!/^[a-f0-9]{48}$/.test(tok)) return null;
+    const s = this.one(`SELECT uid, exp FROM sessions WHERE th=?`, await sha(tok));
+    if (!s || s.exp < Date.now()) return null;
+    return s.uid;
+  }
+
+  // ---------- HTTP entry
+  async handle(req) {
+    const url = new URL(req.url); const path = url.pathname; const m = req.method;
+    const ip = req.headers.get("cf-connecting-ip") || "local";
+    try {
+      if (path === "/api/health") return json({ ok: true, sms: this.smsMode() !== "none" });
+      if (path === "/api/otp/send" && m === "POST") return json(await this.otpSend(await this.body(req), ip));
+      if (path === "/api/otp/verify" && m === "POST") return json(await this.otpVerify(await this.body(req), ip));
+      const pm = path.match(/^\/api\/photo\/(p_[a-f0-9]{16})$/);
+      if (pm && m === "GET") return this.photoGet(pm[1]);
+
+      const uid = await this.auth(req, url);
+      if (path === "/api/ws") {
+        if (!uid) return json({ error: "signed_out", message: "Please sign in again." }, 401);
+        if ((req.headers.get("upgrade") || "").toLowerCase() !== "websocket") return json({ error: "expected_websocket" }, 426);
+        return this.sockets.accept(uid, () => this.payload(uid));
+      }
+      if (!uid) return json({ error: "signed_out", message: "Please sign in again." }, 401);
+      if (!this.limit("u:" + uid, 240, MIN)) throw new ApiError(429, "slow_down", "Too many actions. Please wait a moment.");
+
+      if (path === "/api/sync" && m === "GET") return json({ sync: this.payload(uid) });
+      if (path === "/api/logout" && m === "POST") { const h = req.headers.get("authorization") || ""; const tok = h.slice(7).trim(); this.sql.exec(`DELETE FROM sessions WHERE th=?`, await sha(tok)); return json({ ok: true }); }
+      if (path === "/api/profile" && m === "POST") { const b = await this.body(req); this.profileSave(uid, b.data, b.mode === "set"); return this.done(uid); }
+      if (path === "/api/admin/verify" && m === "POST") { const b = await this.body(req); this.adminVerify(uid, b); return this.done(uid); }
+      if (path === "/api/requests" && m === "POST") { const b = await this.body(req); const id = this.reqCreate(uid, b.data); return this.done(uid, { id }); }
+      const rm = path.match(/^\/api\/requests\/(r_[a-f0-9]{16})$/);
+      if (rm && m === "POST") { const b = await this.body(req); this.reqUpdate(uid, rm[1], b.data || {}); return this.done(uid); }
+      if (path === "/api/photo" && m === "POST") return json(await this.photoPut(uid, req));
+      return json({ error: "not_found", message: "Not found." }, 404);
+    } catch (e) {
+      if (e instanceof ApiError) return json({ error: e.code, message: e.message, ...e.extra }, e.status);
+      console.error(e);
+      return json({ error: "server_error", message: "Something went wrong on our side. Please try again." }, 500);
+    }
+  }
+
+  async body(req) {
+    const len = Number(req.headers.get("content-length") || 0);
+    if (len > 64 * 1024) throw bad("too_large", "That request is too large.");
+    try { const t = await req.text(); if (t.length > 64 * 1024) throw 0; return JSON.parse(t || "{}") || {}; } catch (e) { throw bad("bad_json", "Could not read that request."); }
+  }
+  done(uid, extra) { this.broadcast(); return json({ ok: true, ...(extra || {}), sync: this.payload(uid) }); }
+
+  // ---------- SMS codes
+  smsMode() { const m = String(this.env.SMS_PROVIDER || "none").toLowerCase(); return ["africastalking", "sandbox"].includes(m) ? m : "none"; }
+  testCode(phone) {
+    for (const part of String(this.env.TEST_NUMBERS || "").split(/[\s,]+/)) {
+      const [p, c] = part.split(":"); if (normPhone(p) === phone && /^\d{4}$/.test(c || "")) return c;
+    }
+    return null;
+  }
+  async sendSms(phone, text) {
+    const mode = this.smsMode();
+    const base = mode === "sandbox" ? "https://api.sandbox.africastalking.com" : "https://api.africastalking.com";
+    const form = new URLSearchParams({ username: this.env.AT_USERNAME || "", to: "+" + phone, message: text });
+    if (this.env.AT_SENDER_ID && mode !== "sandbox") form.set("from", this.env.AT_SENDER_ID);
+    let ok = false;
+    try {
+      const r = await this.fetch_(base + "/version1/messaging", { method: "POST", headers: { apiKey: this.env.AT_API_KEY || "", Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" }, body: form.toString() });
+      const j = await r.json().catch(() => null);
+      const rec = j && j.SMSMessageData && j.SMSMessageData.Recipients && j.SMSMessageData.Recipients[0];
+      ok = r.ok && rec && (rec.status === "Success" || [100, 101, 102].includes(Number(rec.statusCode)));
+      if (!ok) console.error("SMS failed", r.status, JSON.stringify(j));
+    } catch (e) { console.error("SMS error", e); }
+    return ok;
+  }
+  async otpSend(b, ip) {
+    const phone = normPhone(b.phone);
+    if (!phone) throw bad("bad_phone", "Enter a Kenyan mobile number, e.g. 712 345 678.");
+    if (!this.limit("ip-otp:" + ip, 20, 60 * MIN)) throw new ApiError(429, "too_many", "Too many codes requested. Try again later.");
+    const now = Date.now(); const row = this.one(`SELECT * FROM otps WHERE phone=?`, phone);
+    if (row && now - row.sent_at < 55000) throw new ApiError(429, "wait", "Please wait before asking for another code.", { retryIn: Math.ceil((55000 - (now - row.sent_at)) / 1000) });
+    let hourStart = now, sends = 1;
+    if (row && now - row.hour_start < 60 * MIN) { hourStart = row.hour_start; sends = row.sends + 1; if (row.sends >= 5) throw new ApiError(429, "too_many", "Too many codes for this number. Try again in an hour."); }
+    const fixed = this.testCode(phone);
+    const code = fixed || digits(4);
+    if (!fixed) {
+      if (this.smsMode() === "none") throw new ApiError(503, "sms_off", "SMS sign-in is not switched on yet. Please try again later.");
+      const ok = await this.sendSms(phone, `GariFix code: ${code}. It expires in 10 minutes. Never share this code with anyone.`);
+      if (!ok) throw new ApiError(502, "sms_failed", "We couldn't send the SMS. Check the number and try again.");
+    }
+    this.sql.exec(`INSERT INTO otps(phone,ch,exp,tries,sent_at,hour_start,sends) VALUES(?,?,?,?,?,?,?) ON CONFLICT(phone) DO UPDATE SET ch=excluded.ch, exp=excluded.exp, tries=0, sent_at=excluded.sent_at, hour_start=excluded.hour_start, sends=excluded.sends`,
+      phone, await sha(phone + ":" + code + ":" + (this.env.CODE_PEPPER || "gf")), now + OTP_TTL, 0, now, hourStart, sends);
+    return { ok: true, to: "+" + phone, resendIn: 60 };
+  }
+  async otpVerify(b, ip) {
+    const phone = normPhone(b.phone); const code = String(b.code || "");
+    if (!phone || !/^\d{4}$/.test(code)) throw bad("bad_code", "Enter the 4-digit code.");
+    if (!this.limit("ip-verify:" + ip, 40, 60 * MIN)) throw new ApiError(429, "too_many", "Too many tries. Try again later.");
+    const row = this.one(`SELECT * FROM otps WHERE phone=?`, phone); const now = Date.now();
+    if (!row || row.exp < now) throw bad("expired", "That code has expired. Ask for a new one.");
+    if (row.tries >= 5) throw bad("locked", "Too many wrong tries. Ask for a new code.");
+    if (row.ch !== await sha(phone + ":" + code + ":" + (this.env.CODE_PEPPER || "gf"))) {
+      this.sql.exec(`UPDATE otps SET tries=tries+1 WHERE phone=?`, phone);
+      throw bad("wrong_code", "That code is not right.", { triesLeft: Math.max(0, 4 - row.tries) });
+    }
+    this.sql.exec(`DELETE FROM otps WHERE phone=?`, phone);
+    let u = this.one(`SELECT * FROM users WHERE phone=?`, phone);
+    if (!u) { u = { id: "u_" + rand(8), phone, created: now }; this.sql.exec(`INSERT INTO users(id,phone,created) VALUES(?,?,?)`, u.id, phone, now); }
+    const token = rand(24);
+    this.sql.exec(`INSERT INTO sessions(th,uid,exp) VALUES(?,?,?)`, await sha(token), u.id, now + SESSION_TTL);
+    this.sql.exec(`DELETE FROM sessions WHERE exp<?`, now);
+    return { ok: true, token, uid: u.id };
+  }
+
+  // ---------- profiles
+  ownedPhoto(uid, id) { return typeof id === "string" && /^p_[a-f0-9]{16}$/.test(id) && !!this.one(`SELECT id FROM photos WHERE id=? AND uid=?`, id, uid); }
+  profileSave(uid, d, isSet) {
+    if (!d || typeof d !== "object") throw bad("bad_profile", "Could not read the profile.");
+    const old = this.profile(uid) || {}; const p = isSet ? { verified: !!old.verified, createdAt: old.createdAt, photos: old.photos, avatar: old.avatar } : { ...old };
+    const now = Date.now(); const has = k => Object.prototype.hasOwnProperty.call(d, k);
+    if (has("role")) { if (!["customer", "provider"].includes(d.role)) throw bad("bad_role", "Choose client or fundi."); p.role = d.role; }
+    if (has("name")) p.name = str(d.name, 60);
+    if (has("car")) p.car = str(d.car, 60);
+    if (has("bio")) p.bio = longStr(d.bio, 300);
+    if (has("workshop")) p.workshop = str(d.workshop, 80);
+    if (has("years")) p.years = intIn(d.years, 0, 60) ?? "";
+    if (has("services")) p.services = [...new Set((Array.isArray(d.services) ? d.services : []).filter(s => SERVICES.includes(s)))];
+    if (has("extra")) { const seen = new Set(); p.extra = (Array.isArray(d.extra) ? d.extra : []).map(x => str(x, 30)).filter(x => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).slice(0, 10); }
+    if (has("areas")) p.areas = [...new Set((Array.isArray(d.areas) ? d.areas : []).filter(a => AREAS.includes(a)))];
+    if (has("callout")) p.callout = intIn(d.callout, 0, 5000) ?? 0;
+    if (has("mpesa")) { const v = str(d.mpesa, 24); if (v && !/^[0-9 +]{5,16}$/.test(v)) throw bad("bad_mpesa", "Enter an M-Pesa phone number or Till number, digits only."); p.mpesa = v; }
+    if (has("online")) p.online = !!d.online;
+    if (has("loc")) p.loc = d.loc ? cleanLoc(d.loc, now) : null;
+    if (has("photos")) p.photos = (Array.isArray(d.photos) ? d.photos : []).map(x => x && x.id).filter(id => this.ownedPhoto(uid, id)).slice(0, 12).map(id => ({ id, at: ((old.photos || []).find(o => o.id === id) || {}).at || now }));
+    if (has("avatar")) p.avatar = this.ownedPhoto(uid, d.avatar) ? d.avatar : "";
+    if (!p.name) throw bad("bad_name", "Please enter your name.");
+    if (!p.role) p.role = "customer";
+    if (p.role === "provider" && p.online) {
+      if (!((p.services || []).length || (p.extra || []).length) || !(p.areas || []).length) throw bad("incomplete", "Add your services and areas before going online.");
+    }
+    if (!p.online) p.loc = null;
+    p.createdAt = p.createdAt || now; p.verified = !!old.verified;
+    // remove photos this person no longer uses
+    const keep = new Set([...(p.photos || []).map(x => x.id), p.avatar].filter(Boolean));
+    for (const id of new Set([...(old.photos || []).map(x => x.id), old.avatar].filter(Boolean))) {
+      if (!keep.has(id)) this.sql.exec(`DELETE FROM photos WHERE id=? AND uid=?`, id, uid);
+    }
+    this.saveProfile(uid, p);
+  }
+  adminVerify(uid, b) {
+    if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that.");
+    const p = this.profile(b.uid); if (!p) throw bad("not_found", "Fundi not found.");
+    p.verified = !!b.verified; this.saveProfile(b.uid, p);
+  }
+
+  // ---------- photos
+  async photoPut(uid, req) {
+    const type = (req.headers.get("content-type") || "").split(";")[0].trim();
+    if (!["image/jpeg", "image/png", "image/webp"].includes(type)) throw bad("bad_type", "Please upload a photo (JPG, PNG or WebP).");
+    if (!this.limit("photo:" + uid, 30, 60 * MIN)) throw new ApiError(429, "too_many", "Too many uploads. Try again later.");
+    const buf = await req.arrayBuffer();
+    if (buf.byteLength < 100 || buf.byteLength > 1500 * 1024) throw bad("too_large", "That photo is too large. Try a smaller one.");
+    const count = this.one(`SELECT COUNT(*) AS n FROM photos WHERE uid=?`, uid).n;
+    if (count >= 40) throw bad("too_many_photos", "You have too many photos. Remove some first.");
+    const id = "p_" + rand(8);
+    this.sql.exec(`INSERT INTO photos(id,uid,type,b64,created) VALUES(?,?,?,?,?)`, id, uid, type, b64(buf), Date.now());
+    return { ok: true, id };
+  }
+  photoGet(id) {
+    const r = this.one(`SELECT type,b64 FROM photos WHERE id=?`, id);
+    if (!r) return new Response("Not found", { status: 404 });
+    return new Response(unb64(r.b64), { headers: { "content-type": r.type, "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" } });
+  }
+
+  // ---------- requests
+  activeFor(field, uid) { return this.q(`SELECT data FROM requests WHERE ${field}=? AND status IN (${ACTIVE.map(() => "?").join(",")})`, uid, ...ACTIVE).map(r => JSON.parse(r.data)); }
+  reqCreate(uid, d) {
+    if (!d || typeof d !== "object") throw bad("bad_request", "Could not read the request.");
+    const me = this.profile(uid); const u = this.user(uid);
+    if (!me || !me.name) throw bad("no_profile", "Set up your account first.");
+    if (this.activeFor("cid", uid).length) throw new ApiError(409, "active_exists", "You already have an active request. Open it from Home.");
+    if (!this.limit("req:" + uid, 10, 60 * MIN)) throw new ApiError(429, "too_many", "Too many requests. Please wait a while.");
+    if (!SERVICES.includes(d.service)) throw bad("bad_service", "Choose a service.");
+    const problem = str(d.problem, 80); if (!problem) throw bad("bad_problem", "Tell us the problem.");
+    if (!AREAS.includes(d.area)) throw bad("bad_area", "Choose your area.");
+    const landmark = str(d.landmark, 120); if (!landmark) throw bad("bad_landmark", "Add a landmark so the fundi can find you.");
+    const now = Date.now();
+    const r = { id: "r_" + rand(8), cid: uid, cname: me.name, cphone: localFmt(u.phone), car: me.car || "", service: d.service, problem, custom: !!d.custom, area: d.area, landmark, note: longStr(d.note, 300),
+      radius: RADII.includes(Number(d.radius)) ? Number(d.radius) : 5, status: "open", code: digits(4), createdAt: now, openedAt: now, updatedAt: now };
+    const loc = cleanLoc(d.loc, now); if (loc) { delete loc.at; r.loc = loc; }
+    this.saveReq(r); return r.id;
+  }
+  reqUpdate(uid, id, d) {
+    const r = this.getReq(id); if (!r) throw bad("not_found", "That job no longer exists.");
+    const now = Date.now(); const isC = r.cid === uid, isP = !!r.pid && r.pid === uid, admin = this.isAdmin(uid);
+    const st = d.status; let patch = null;
+    const nope = (msg) => new ApiError(409, "not_allowed", msg || "That action isn't possible right now. Refresh and try again.");
+    if (st === undefined) {
+      if (isC && r.status === "accepted" && d.callC === true) {
+        patch = { callC: true };
+        if (d.area !== undefined || d.landmark !== undefined) {
+          if (!AREAS.includes(d.area)) throw bad("bad_area", "Choose your area.");
+          const lm = str(d.landmark, 120); if (!lm) throw bad("bad_landmark", "Add a landmark.");
+          Object.assign(patch, { area: d.area, landmark: lm, moved: true, callF: false });
+          if (r.loc) patch.loc = null;
+        }
+      } else if (isP && r.status === "accepted" && d.callF === true) patch = { callF: true };
+      else if (isC && r.status === "open" && (d.radius !== undefined || d.openedAt !== undefined)) {
+        patch = {};
+        if (d.radius !== undefined) { const rad = Number(d.radius); if (!RADII.includes(rad) || rad < (r.radius || 5)) throw bad("bad_radius", "Choose a wider search."); patch.radius = rad; }
+        if (d.openedAt !== undefined) patch.openedAt = now;
+      } else if (isC && r.status === "paid" && !r.rating && d.rating !== undefined) {
+        const rating = intIn(d.rating, 1, 5); if (!rating) throw bad("bad_rating", "Choose 1 to 5 stars.");
+        patch = { rating, review: longStr(d.review, 300), reviewedAt: now };
+      } else throw nope();
+    } else if (st === "accepted") {
+      const me = this.profile(uid);
+      if (r.status !== "open") throw new ApiError(409, "taken", "Sorry, this job was just taken.");
+      if (isC) throw nope("You can't accept your own request.");
+      if (!me || me.role !== "provider") throw nope("Switch to fundi mode to accept jobs.");
+      if (!me.online) throw nope("Go online to accept jobs.");
+      if ((r.released || []).includes(uid)) throw nope("You released this job earlier.");
+      if (!((me.services || []).includes(r.service) || ((me.extra || []).length && r.custom))) throw nope("This job isn't one of your services.");
+      if (now - (r.openedAt || r.createdAt) > 45 * MIN) throw nope("This request has expired.");
+      if (this.activeFor("pid", uid).filter(x => x.status !== "disputed").length >= 2) throw nope("Finish your current jobs first (2 at a time).");
+      const u = this.user(uid);
+      patch = { status: "accepted", pid: uid, pname: me.name, pphone: localFmt(u.phone), pmpesa: me.mpesa || localFmt(u.phone), callF: false, callC: false, acceptedAt: now, eta: null };
+    } else if (st === "cancelled") {
+      if (isC && ["open", "accepted", "enroute"].includes(r.status)) patch = { status: "cancelled", lateCancel: r.status === "enroute" };
+      else if (isC && ["arrived", "quoted"].includes(r.status) && !(Number((this.profile(r.pid) || {}).callout) > 0)) patch = { status: "cancelled", noWork: true };
+      else if (admin && r.status === "disputed") patch = { status: "cancelled" };
+      else throw nope();
+    } else if (st === "open") {
+      const reset = { status: "open", openedAt: now, pid: null, pname: null, pphone: null, pmpesa: null, eta: null, callF: false, callC: false, moved: false };
+      if (isP && ["accepted", "enroute", "arrived"].includes(r.status)) {
+        patch = { ...reset, released: [...new Set([...(r.released || []), uid])] };
+        if (d.unreachable && r.status === "accepted" && !r.callC && now - (r.acceptedAt || 0) > 10 * MIN) {
+          patch.noPenalty = [...new Set([...(r.noPenalty || []), uid])]; patch.unreachable = (r.unreachable || 0) + 1;
+        }
+      } else if (isC && r.status === "accepted" && now - (r.acceptedAt || 0) > 10 * MIN) patch = { ...reset, released: [...new Set([...(r.released || []), r.pid])] };
+      else if (isC && r.status === "enroute" && now - (r.enrouteAt || r.updatedAt) > ((Number(r.eta) || 20) + 15) * MIN) patch = { ...reset, released: [...new Set([...(r.released || []), r.pid])] };
+      else throw nope();
+    } else if (st === "enroute") {
+      if (!(isP && r.status === "accepted")) throw nope();
+      if (!(r.callF && r.callC)) throw nope("Confirm the call with the client first.");
+      const eta = Number(d.eta); if (!ETAS.includes(eta)) throw bad("bad_eta", "Choose an arrival time.");
+      patch = { status: "enroute", eta, enrouteAt: now };
+    } else if (st === "arrived") {
+      if (isP && r.status === "enroute") {
+        if ((r.codeTries || 0) >= 5) throw nope("Too many wrong codes. Call the client to check.");
+        if (String(d.code || "") !== String(r.code)) {
+          r.codeTries = (r.codeTries || 0) + 1; this.saveReq(r);
+          throw bad("wrong_code", r.codeTries >= 3 ? "Wrong code 3 times. Call the client to check." : "That code is not right. Ask the client again.");
+        }
+        patch = { status: "arrived", arrivedAt: now };
+      } else if (isC && r.status === "quoted") patch = { status: "arrived", quote: null, declined: true };
+      else throw nope();
+    } else if (st === "quoted") {
+      if (!(isP && r.status === "arrived")) throw nope();
+      const items = (Array.isArray(d.quote && d.quote.items) ? d.quote.items : []).map(x => ({ l: str(x && x.l, 60), a: intIn(x && x.a, 1, 1000000) })).filter(x => x.l && x.a).slice(0, 15);
+      if (!items.length) throw bad("bad_quote", "Add at least one item with an amount.");
+      patch = { status: "quoted", quote: { items, total: items.reduce((s, x) => s + x.a, 0), note: longStr(d.quote.note, 300) } };
+    } else if (st === "approved") {
+      if (!(isC && r.status === "quoted")) throw nope(); patch = { status: "approved" };
+    } else if (st === "completed") {
+      if (isP && r.status === "approved") patch = { status: "completed" };
+      else if (isC && ["arrived", "quoted"].includes(r.status)) {
+        const fee = Number((this.profile(r.pid) || {}).callout) || 0; if (!(fee > 0)) throw nope();
+        patch = { status: "completed", quote: { items: [{ l: "Call-out / inspection fee", a: fee }], total: fee, note: "Client chose not to go ahead with the work.", calloutOnly: true } };
+      } else if (admin && r.status === "disputed") patch = { status: "completed" };
+      else throw nope();
+    } else if (st === "cashpending") {
+      if (!(isC && r.status === "completed")) throw nope();
+      if (!["cash", "mpesa"].includes(d.payMethod)) throw bad("bad_method", "Choose how you paid.");
+      patch = { status: "cashpending", payMethod: d.payMethod };
+    } else if (st === "paid") {
+      if (!(isP && r.status === "cashpending")) throw nope(); patch = { status: "paid", paidAt: now };
+    } else if (st === "disputed") {
+      if (isC && r.status === "completed") { const note = longStr(d.disputeNote, 300); if (!note) throw bad("bad_note", "Tell us what went wrong."); patch = { status: "disputed", disputeNote: note }; }
+      else if (isP && r.status === "cashpending") patch = { status: "disputed", disputeNote: "Fundi says the payment was not received." };
+      else throw nope();
+    } else throw nope();
+    Object.assign(r, patch, { updatedAt: now });
+    this.saveReq(r);
+  }
+
+  // ---------- what each person is allowed to see
+  viewReq(r, uid, admin) {
+    if (r.cid === uid) { const o = { ...r }; delete o.codeTries; return o; }
+    if (r.pid && r.pid === uid) { const o = { ...r }; delete o.code; delete o.codeTries; return o; }
+    if (admin) { const o = { ...r }; delete o.code; delete o.codeTries; return o; }
+    const o = { id: r.id, cid: r.cid, pid: r.pid || null, pname: r.pname || null, cname: firstName(r.cname), status: r.status, service: r.service, area: r.area, custom: !!r.custom,
+      radius: r.radius, createdAt: r.createdAt, openedAt: r.openedAt, updatedAt: r.updatedAt, lateCancel: !!r.lateCancel, unreachable: r.unreachable || 0,
+      released: r.released || [], noPenalty: r.noPenalty || [], rating: r.rating || null, review: r.review || "", reviewedAt: r.reviewedAt || null };
+    if (r.status === "open") { o.problem = r.problem; o.landmark = r.landmark; o.note = r.note; o.car = r.car; if (r.loc) o.loc = { lat: Math.round(r.loc.lat * 100) / 100, lng: Math.round(r.loc.lng * 100) / 100 }; }
+    return o;
+  }
+  viewProvider(p, uid, admin) {
+    const o = { id: p.uid, role: p.role, name: p.name, services: p.services || [], extra: p.extra || [], areas: p.areas || [], callout: p.callout || 0, bio: p.bio || "", years: p.years || "",
+      workshop: p.workshop || "", photos: p.photos || [], avatar: p.avatar || "", verified: !!p.verified, online: !!p.online, createdAt: p.createdAt };
+    if (p.online && p.loc) o.loc = p.loc;
+    if (admin) o.phone = p.phone;
+    return o;
+  }
+  payload(uid) {
+    const admin = this.isAdmin(uid); const u = this.user(uid);
+    const meRaw = this.profile(uid); const me = meRaw ? { ...meRaw, phone: u ? localFmt(u.phone) : "" } : null;
+    const providers = this.q(`SELECT p.uid, p.data, u.phone FROM profiles p JOIN users u ON u.id=p.uid WHERE p.role='provider'`).map(x => ({ ...JSON.parse(x.data), uid: x.uid, phone: localFmt(x.phone) })).map(p => this.viewProvider(p, uid, admin));
+    const requests = this.q(`SELECT data FROM requests ORDER BY created DESC LIMIT 400`).map(x => this.viewReq(JSON.parse(x.data), uid, admin));
+    return { uid, admin, me, phone: u ? localFmt(u.phone) : "", providers, requests, at: Date.now() };
+  }
+  broadcast() {
+    for (const ws of this.sockets.list()) {
+      try { const a = this.sockets.attachment(ws); if (a && a.uid) ws.send(JSON.stringify({ t: "sync", sync: this.payload(a.uid) })); } catch (e) { /* socket gone */ }
+    }
+  }
+}
