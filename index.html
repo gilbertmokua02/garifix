@@ -45,7 +45,7 @@ button{cursor:pointer}
 .mut{color:var(--mut)}.sm{font-size:14px}.xs{font-size:13px}
 .h1{font-size:32px;line-height:1.08;font-weight:700}.h2{font-size:20px;font-weight:700}
 .btn{height:56px;border:0;border-radius:28px;background:var(--bluebg);color:var(--onp);font-weight:600;font-size:16px;width:100%;padding:0 20px}
-.btn.or{background:#E85A12;color:#fff;font-weight:700;font-size:18px;box-shadow:0 6px 16px rgba(244,106,37,.35)}.btn.ghost{background:var(--card);color:var(--ink)}.btn.sm{height:44px;font-size:15px;width:auto}
+.btn.or{background:#F46A25;color:#fff;font-weight:700;font-size:19px;letter-spacing:.01em;box-shadow:0 10px 22px rgba(11,26,94,.30),inset 0 1px 0 rgba(255,255,255,.25)}.btn.or:active{transform:translateY(1px);box-shadow:0 4px 10px rgba(11,26,94,.3)}.btn.ghost{background:var(--card);color:var(--ink)}.btn.sm{height:44px;font-size:15px;width:auto}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .link{background:none;border:0;color:var(--blue);font-weight:600;padding:10px 4px;min-height:44px}
 .ib{width:48px;height:48px;border-radius:24px;border:0;background:var(--card);display:flex;align-items:center;justify-content:center;flex:none}
@@ -338,7 +338,7 @@ function vSetup(){
 function vHome(){
  const a=active(),on=S.provs.filter(p=>p.online).length;
  const h=new Date().getHours(),g=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
- return `<div class="hero"><span class="arc" style="width:220px;height:220px;right:-120px;bottom:-110px"></span>
+ return `<div class="hero"><span class="arc" style="width:250px;height:250px;right:-125px;top:26px;border-color:rgba(255,255,255,.13)"></span><span style="position:absolute;right:26px;top:110px;width:16px;height:16px;border-radius:50%;background:#F46A25;box-shadow:0 0 0 6px rgba(244,106,37,.22)" aria-hidden="true"></span>
  <div class="row sp" style="margin:4px 0 20px;position:relative"><div><div class="sm mut">${g}</div><h1 class="t" style="font-size:28px">Hi, ${esc((S.me.name||'').split(' ')[0])}</h1></div><div class="row" style="gap:10px">${logo(84)}${themeBtn()}</div></div>
  <div style="position:relative"><span class="badge" style="background:rgba(255,255,255,.16);color:#fff"><span style="width:8px;height:8px;border-radius:4px;background:#5BE38A"></span>${on} fundi${on===1?'':'s'} online in Thika</span>
  <h2 class="t" style="font-size:34px;line-height:1.05;margin-top:12px">Stuck on<br>the road?</h2><p style="margin:6px 0 18px;color:#DCE3FF;font-size:15px;max-width:80%">Send one request and verified fundis nearby can accept it.</p>
