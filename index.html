@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GariFix</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2340D0">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GariFix">
+<meta name="description" content="On-demand car help in Thika. Find verified fundis nearby, approve the quote, pay after the job.">
+
 <script>try{var t=localStorage.getItem("gf-theme-v2");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
@@ -582,5 +591,6 @@ boot();
 setInterval(()=>{if(S.me&&['job','pjob','main'].includes(S.view)){S._live=true;render()}},30000);
 }
 </script>
+<script>if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});</script>
 </body>
 </html>
