@@ -6,6 +6,8 @@
 <title>GariFix</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2340D0">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -86,6 +88,14 @@ body.blue .feat{background:rgba(255,255,255,.1);color:#fff}body.blue .feat .ico{
 .hero{background:#2340D0;color:#fff;margin:-20px -18px 0;padding:22px 18px 24px;border-radius:0 0 34px 34px;position:relative;overflow:hidden}
 .hero .mut{color:#C9D3FF}.hero .logo{--logo:#fff}.hero .ib{background:rgba(255,255,255,.14);color:#fff}
 .pill{white-space:nowrap;flex:none;display:inline-flex;align-items:center;gap:6px;background:#F46A25;color:#fff;font-weight:700;font-size:13px;padding:6px 12px;border-radius:999px}
+.mapslot{border-radius:24px;overflow:hidden;height:240px;background:var(--line);position:relative;isolation:isolate}
+.mapbox{width:100%;height:100%}
+.mapbox .leaflet-control-attribution{font-size:10px}
+.pin{display:flex;align-items:center;justify-content:center;font:700 12px Inter,sans-serif;color:#fff;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);box-shadow:0 4px 10px rgba(0,0,0,.25);border:2px solid #fff}
+.pin span{transform:rotate(45deg)}
+.pin-o{background:#F46A25;width:34px;height:34px}.pin-b{background:#2340D0;width:34px;height:34px}
+.me-dot{width:18px;height:18px;border-radius:50%;background:#2340D0;border:3px solid #fff;box-shadow:0 0 0 6px rgba(35,64,208,.22)}
+.maphint{position:absolute;left:10px;top:10px;z-index:500;background:var(--card);color:var(--ink);border-radius:14px;padding:6px 10px;font-size:12px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 .splash{min-height:calc(100dvh - 130px);overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;position:relative}
 .splash-in{animation:rise .7s cubic-bezier(.2,.8,.2,1) both}
 @keyframes rise{from{opacity:0;transform:translateY(14px) scale(.96)}}
@@ -149,11 +159,19 @@ const logo=(w=120)=>`<svg class="logo" style="width:${w}px;height:${Math.round(w
 /* approximate positions in km from Thika CBD (x east, y north) */
 const POS={"Thika Town CBD":[0,0],"Section 9":[-1,1],"Blue Post / Chania":[1,2.5],"Makongeni":[2,-1.5],"Kiandutu":[-1.5,-2],"Landless":[1.5,-3],"Ngoingwa":[-2.5,2.5],"Kiganjo":[3,2],"Thika Superhighway":[-3,-5],"Witeithie":[-4,-7],"Gatuanyaga":[7,-6],"Gatundu":[-12,6],"Juja":[-8,-12],"Ruiru":[-14,-20]};
 const AREAS=Object.keys(POS);
+const CBD=[-1.0388,37.0834];
+const areaLL=a=>{const p=POS[a]||[0,0];return [CBD[0]+p[1]/110.6,CBD[1]+p[0]/111.3]};
+const hav=(a,b)=>{const t=Math.PI/180,dl=(b[0]-a[0])*t,dg=(b[1]-a[1])*t,x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dg/2)**2;return 2*6371*Math.asin(Math.sqrt(x))};
+const freshLoc=l=>!!(l&&typeof l.lat==='number'&&Date.now()-(l.at||0)<10*60000);
+const llOf=l=>[+l.lat,+l.lng];
+const reqLL=r=>r.loc&&typeof r.loc.lat==='number'?llOf(r.loc):areaLL(r.area);
+const nearestArea=ll=>AREAS.reduce((b,a)=>hav(ll,areaLL(a))<hav(ll,areaLL(b))?a:b,AREAS[0]);
+const kmTxt=k=>k<1?Math.max(50,Math.round(k*1000/50)*50)+' m':(Math.round(k*10)/10)+' km';
 const RADII=[5,10,20,40];
 const km=(a,b)=>{const p=POS[a],q=POS[b];if(!p||!q)return 99;return Math.round(Math.hypot(p[0]-q[0],p[1]-q[1])*1.3)};
 const nearKm=(p,area)=>Math.min(99,...(p.areas||[]).map(a=>km(a,area)));
 const svcNames=p=>[...(p.services||[]).map(k=>SL[k]),...(p.extra||[])];
-const inRange=(p,r)=>((p.services||[]).includes(r.service)||((p.extra||[]).length&&r.custom))&&nearKm(p,r.area)<=(r.radius||5);
+const inRange=(p,r)=>((p.services||[]).includes(r.service)||((p.extra||[]).length&&r.custom))&&(nearKm(p,r.area)<=(r.radius||5)||(freshLoc(p.loc)&&hav(llOf(p.loc),reqLL(r))<=(r.radius||5)));
 /* Real businesses found in public online listings. Not GariFix members, not verified by GariFix. */
 const LISTED=[
  {name:"Auto Devine Garage",area:"Thika Town CBD",addr:"Thika Town",services:["mechanic","body"],phone:"0722312800",src:"https://ke.britam.com/help/other-services",srcName:"Britam garage list"},
@@ -258,7 +276,8 @@ function vHome(){
  ${a?`<button class="card row" data-a="openJob" data-v="${esc(a.id)}" style="width:100%;border:0;text-align:left;margin-bottom:12px;box-shadow:inset 0 0 0 2px var(--blue)"><div class="ico">${ic('route')}</div><div style="flex:1"><div style="font-weight:600">${esc(SL[a.service]||'Request')} · ${esc(STEPL[a.status])}</div><div class="xs mut">${esc(a.area)} · tap to follow</div></div>${ic('back',20)}</button>`:''}
  <div class="row sp" style="margin:24px 4px 12px"><h2 class="h2">Services</h2><span class="xs mut">Thika area</span></div>
  <div class="grid3">${SERVICES.map(s=>`<button class="tile" data-a="newReq" data-v="${s.k}" ${a?'disabled':''}><span class="ico">${ic(s.i)}</span>${s.l}</button>`).join('')}</div>
- <div class="row sp" style="margin:24px 4px 12px"><h2 class="h2">Fundis near you</h2></div>
+ <div class="row sp" style="margin:24px 4px 12px"><h2 class="h2">Fundis near you</h2>${GEO.ok&&S.myLoc?`<span class="badge b-ok">● Live</span>`:''}</div>
+ ${GEO.ok?(S.myLoc?`<div style="margin-bottom:12px">${mapSlot('home',`${S.provs.filter(p=>p.online&&freshLoc(p.loc)).length} fundi${S.provs.filter(p=>p.online&&freshLoc(p.loc)).length===1?'':'s'} live on the map`)}</div>`:`<button class="card row" data-a="locOn" style="width:100%;border:0;text-align:left;margin-bottom:12px"><span class="ico">${ic('pin')}</span><div style="flex:1"><div style="font-weight:600">${S.locDenied?'Location is blocked':'Show fundis on the map'}</div><div class="xs mut">${S.locDenied?'Allow location for this site in your browser settings, then tap here.':'See fundis near you live, as they move.'}</div></div></button>`):''}
  ${S.provs.length?`<div class="card" style="padding:4px 16px">${S.provs.slice().sort((x,y)=>(y.online?1:0)-(x.online?1:0)).slice(0,6).map(p=>`<button class="li" data-a="prof" data-v="${esc(p.id)}" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;align-items:center"><div class="row">${avatar(p,40)}<div><div style="font-weight:600;font-size:15px">${esc(p.name)} ${p.verified?`<span class="badge b-ok">${ic('shield',12,2.4)}Verified</span>`:''}</div><div class="xs mut row" style="gap:4px">${rating(p.id)?`${starRow(rating(p.id),12)} ${rating(p.id)} · `:''}${esc(svcNames(p).join(', '))}</div></div></div><span class="badge ${p.online?'b-ok':''}" style="${p.online?'':'color:var(--mut)'}">${p.online?'Online':'Offline'}</span></button>`).join('')}</div>`
  :`<div class="card sm mut">No fundis have joined yet. Share GariFix with mechanics in Thika so they can sign up.</div>`}
  <div class="row sp" style="margin:24px 4px 6px"><h2 class="h2">Garages listed online</h2></div>
@@ -271,7 +290,8 @@ function vRequest(){
  <div><span class="f">Service</span><div class="chips">${SERVICES.map(x=>`<button type="button" class="chip" data-a="selSvc" data-v="${x.k}" aria-pressed="${s.service===x.k}">${x.l}</button>`).join('')}</div></div>
  <div><span class="f">Problem</span><div class="grid2">${probs.map(p=>`<button type="button" class="tile" style="height:64px;justify-content:center;${s.problem===p?'box-shadow:inset 0 0 0 2px var(--blue);background:var(--tint)':''}" data-a="selProb" data-v="${esc(p)}" aria-pressed="${s.problem===p}">${p===OTHER?`<span class="row" style="gap:8px">${ic('plus',18,2.2)}Type my own</span>`:esc(p)}</button>`).join('')}</div>
  ${s.problem===OTHER?`<div style="margin-top:10px"><label class="f" for="cp">What's the problem?</label><input id="cp" class="in" data-s="custom" value="${esc(s.custom)}" placeholder="e.g. Car jerks when changing gears" maxlength="80" autofocus></div>`:''}</div>
- <div><label class="f" for="ar">Where are you?</label><select id="ar" class="in" data-s="area" required><option value="">Choose your area</option>${AREAS.map(a=>`<option ${s.area===a?'selected':''}>${esc(a)}</option>`).join('')}</select></div>
+ ${GEO.ok?`<div class="card row" style="gap:10px;${S.myLoc&&s.useGps!==false?'box-shadow:inset 0 0 0 2px var(--blue)':''}"><span class="ico">${ic('pin')}</span><div style="flex:1">${S.myLoc&&s.useGps!==false?`<div style="font-weight:600">Using your exact location</div><div class="xs mut">${S.myLoc.acc?`Accurate to about ${S.myLoc.acc} m · `:''}Nearest area: ${esc(nearestArea(llOf(S.myLoc)))}</div>`:`<div style="font-weight:600">${S.locDenied?'Location is blocked':'Share your exact location'}</div><div class="xs mut">${S.locDenied?'Allow location in browser settings, or pick your area below.':'So the fundi finds you fast. Recommended.'}</div>`}</div>${S.myLoc&&s.useGps!==false?`<button type="button" class="link" data-a="gpsOff" style="font-size:14px">Don't use</button>`:`<button type="button" class="btn sm" data-a="gpsOn" style="padding:0 16px">Use GPS</button>`}</div>`:''}
+ <div><label class="f" for="ar">${GEO.ok&&S.myLoc&&s.useGps!==false?'Area (from your GPS)':'Where are you?'}</label><select id="ar" class="in" data-s="area" required><option value="">Choose your area</option>${AREAS.map(a=>`<option ${s.area===a?'selected':''}>${esc(a)}</option>`).join('')}</select></div>
  <div><span class="f">Search for fundis within</span><div class="chips">${RADII.map(k=>`<button type="button" class="chip" data-a="selRad" data-v="${k}" aria-pressed="${(s.radius||5)===k}">${k} km</button>`).join('')}</div></div>
  <div><label class="f" for="lm">Landmark</label><input id="lm" class="in" data-s="landmark" value="${esc(s.landmark)}" placeholder="e.g. opposite Total petrol station" required></div>
  <div><label class="f" for="nt">Describe the problem (optional)</label><textarea id="nt" class="in" data-s="note" style="height:110px" placeholder="When did it start? Any sounds, smells or warning lights? Car model and colour help the fundi find you.">${esc(s.note)}</textarea></div>
@@ -304,6 +324,8 @@ function vJob(){
  else{
   const fee=+(p&&p.callout)||0;
   body=`<div class="card row">${avatar(p||{name:r.pname})}<div style="flex:1"><div style="font-weight:600">${esc(r.pname)} ${p&&p.verified?`<span class="badge b-ok">${ic('shield',12,2.4)}Verified</span>`:`<span class="badge b-warn">Not yet verified</span>`}</div><div class="xs mut">${rt?`★ ${rt} · `:''}${jobs(r.pid)} paid job${jobs(r.pid)===1?'':'s'}${releases(r.pid)?` · ${releases(r.pid)} dropped`:''}</div><div class="xs mut">Call-out fee: ${fee?fmt(fee)+' (only if you refuse the work)':'none'}</div><button class="link" data-a="prof" data-v="${esc(r.pid)}" style="padding:4px 0;min-height:32px;font-size:14px">View profile, photos and reviews</button></div><a class="ib" href="tel:+254${esc(String(r.pphone).replace(/\D/g,''))}" aria-label="Call fundi" style="background:var(--bluebg);color:var(--onp)">${ic('phone')}</a></div>`;
+  if(['accepted','enroute','arrived'].includes(r.status)&&GEO.ok){const fl=p&&freshLoc(p.loc)?hav(llOf(p.loc),reqLL(r)):null;
+   body+=`<div class="col" style="gap:8px">${mapSlot('job:'+r.id,fl!=null?`${esc(String(r.pname).split(' ')[0])} is ${kmTxt(fl)} away${r.status==='enroute'?` · ~${Math.max(1,Math.round(fl/25*60))} min`:''}`:`Waiting for ${esc(String(r.pname).split(' ')[0])}'s live location`)}</div>`}
   if(r.status==='accepted'){const tel=String(r.pphone||'').replace(/\D/g,'');
    body+=`<div class="card col" style="gap:10px;box-shadow:inset 0 0 0 2px var(--or)"><div class="row" style="gap:10px"><span class="pill">Step 1</span><b>Talk before ${esc(r.pname)} leaves</b></div>
    <div class="sm mut">Confirm where you are and the problem on the phone. Your fundi can't start the journey until you both confirm the call.</div>
@@ -338,14 +360,15 @@ function vJobs(){
  const m=S.me,open=S.reqs.filter(matches),mine=S.reqs.filter(r=>r.pid===S.uid&&!ENDED.includes(r.status));
  return `<div class="row sp" style="margin:10px 0 18px"><div><div class="sm mut">Fundi mode</div><h1 class="t" style="font-size:28px">${esc(m.name)}</h1></div><div class="row" style="gap:10px">${logo(84)}${themeBtn()}</div></div>
  ${m.verified?'':`<div class="card row sm" style="background:var(--warnbg);color:var(--warn);margin-bottom:12px">${ic('shield',20)}<span>Verification pending. Drivers see "Not yet verified" on your profile until the GariFix team checks your details.</span></div>`}
- <div class="card row sp" style="${m.online?'background:var(--bluebg);color:var(--onp)':''}"><div><div style="font-weight:700;font-size:18px">${m.online?'You are online':'You are offline'}</div><div class="xs" style="opacity:.8">${m.online?'Drivers in your areas can find you.':'Go online to receive new jobs.'}</div></div>
+ <div class="card row sp" style="${m.online?'background:var(--bluebg);color:var(--onp)':''}"><div><div style="font-weight:700;font-size:18px">${m.online?'You are online':'You are offline'}</div><div class="xs" style="opacity:.8">${m.online?(GEO.ok?(S.myLoc?'Clients nearby see you live on the map.':'Turn on location so clients can see you.'):'Drivers in your areas can find you.'):'Go online to receive new jobs.'}</div></div>
  <button role="switch" aria-checked="${!!m.online}" aria-label="Online" data-a="online" style="width:64px;height:36px;border-radius:18px;border:0;padding:3px;background:${m.online?'var(--or)':'var(--line)'};display:flex;justify-content:${m.online?'flex-end':'flex-start'}"><span style="width:30px;height:30px;border-radius:15px;background:#fff;display:block"></span></button></div>
+ ${m.online&&GEO.ok?`<div style="margin-top:12px">${S.myLoc?mapSlot('jobs',`${S.reqs.filter(matches).length} open request${S.reqs.filter(matches).length===1?'':'s'} near you`):`<button class="card row" data-a="locOn" style="width:100%;border:0;text-align:left"><span class="ico">${ic('pin')}</span><div style="flex:1"><div style="font-weight:600">${S.locDenied?'Location is blocked':'Turn on location'}</div><div class="xs mut">${S.locDenied?'Allow location for this site in your browser settings.':'Show requests on the map and let clients see you coming.'}</div></div></button>`}</div>`:''}
  ${mine.length?`<div class="row sp" style="margin:24px 4px 12px"><h2 class="h2">Your active jobs</h2></div><div class="col">${mine.map(r=>jobCard(r,false)).join('')}</div>`:''}
  <div class="row sp" style="margin:24px 4px 12px"><h2 class="h2">New requests</h2><span class="xs mut">In your areas and nearby</span></div>
  ${!m.online?`<div class="card sm mut">Go online to see new requests in your areas.</div>`:open.length?`<div class="col">${open.map(r=>jobCard(r,true)).join('')}</div>`:`<div class="card sm mut">No open requests in your areas right now. New ones appear here instantly.</div>`}`;
 }
-function jobCard(r,isNew){return `<div class="card col" style="gap:10px"><div class="row sp"><span class="badge b-blue">${esc(SL[r.service])}${r.custom?' · Other':''}</span><span class="xs mut">${ago(r.createdAt)}</span></div>
- <div><div style="font-weight:600;font-size:17px">${esc(r.problem)}</div><div class="sm mut row" style="gap:6px">${ic('pin',16)}${esc(r.area)} · ~${nearKm(S.me,r.area)||1} km · ${esc(r.landmark)}</div>${r.note?`<div class="sm" style="margin-top:6px">${esc(r.note)}</div>`:''}<div class="xs mut" style="margin-top:6px">${ic('user',14)} ${esc(r.cname)} · ${dLine(r.cid)}</div></div>
+function jobCard(r,isNew){return `<div class="card col" id="job-${esc(r.id)}" style="gap:10px"><div class="row sp"><span class="badge b-blue">${esc(SL[r.service])}${r.custom?' · Other':''}</span><span class="xs mut">${ago(r.createdAt)}</span></div>
+ <div><div style="font-weight:600;font-size:17px">${esc(r.problem)}</div><div class="sm mut row" style="gap:6px">${ic('pin',16)}${esc(r.area)} · ~${S.myLoc?kmTxt(hav(llOf(S.myLoc),reqLL(r))):(nearKm(S.me,r.area)||1)+' km'}${r.loc?' · GPS':''} · ${esc(r.landmark)}</div>${r.note?`<div class="sm" style="margin-top:6px">${esc(r.note)}</div>`:''}<div class="xs mut" style="margin-top:6px">${ic('user',14)} ${esc(r.cname)} · ${dLine(r.cid)}</div></div>
  ${isNew?`<button class="btn sm" style="width:100%" data-a="accept" data-v="${esc(r.id)}" ${S.readOnly?'disabled':''}>Accept job</button>`:`<button class="btn sm ghost" style="width:100%;box-shadow:inset 0 0 0 1.5px var(--line)" data-a="openPJob" data-v="${esc(r.id)}">Open · ${esc(STEPL[r.status])}</button>`}</div>`}
 function vPJob(){
  const r=S.reqs.find(x=>x.id===S.jobId);if(!r||r.pid!==S.uid)return `${head('Job','toMain')}<p class="mut">This job is no longer yours.</p>`;
@@ -376,7 +399,7 @@ function vPJob(){
  return `${head('','toMain',esc(SL[r.service])+' job')}<h1 class="h1">${esc(STEPL[r.status])}</h1>${stepsBar(r.status)}
  <div class="col" style="margin-top:16px"><div class="card col" style="gap:8px"><div class="row"><div class="av">${esc(initials(r.cname))}</div><div style="flex:1"><div style="font-weight:600">${esc(r.cname)}</div><div class="xs mut">${dLine(r.cid)}</div><div class="xs mut">+254 ${esc(r.cphone)}${r.car?' · '+esc(r.car):''}</div></div><a class="ib" href="tel:+254${esc(String(r.cphone).replace(/\D/g,''))}" aria-label="Call driver" style="background:var(--bluebg);color:var(--onp)">${ic('phone')}</a></div>
  <div class="sm"><b>${esc(r.problem)}</b></div><div class="sm mut row" style="gap:6px">${ic('pin',16)}${esc(r.area)} · ${esc(r.landmark)}</div>${r.note?`<div class="sm">${esc(r.note)}</div>`:''}</div>
- ${act}${['accepted','enroute','arrived'].includes(r.status)?`<button class="btn ghost" data-a="release">${S.cc==='release'?'Tap again: drop job (shows on your profile)':r.status==='arrived'?"I can't do this job":'Release this job'}</button>`:''}</div>`;
+ ${['accepted','enroute'].includes(r.status)?`${GEO.ok?`<div>${mapSlot('pjob:'+r.id,S.myLoc?`${kmTxt(hav(llOf(S.myLoc),reqLL(r)))} to ${esc(String(r.cname).split(' ')[0])}`:'Turn on location to see the route')}</div>`:''}${r.loc&&typeof r.loc.lat==='number'?`<a class="btn ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent((+r.loc.lat).toFixed(5)+','+(+r.loc.lng).toFixed(5))}" style="display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-shadow:inset 0 0 0 1.5px var(--line)">${ic('route',18)}Directions in Google Maps</a>`:''}`:''}${act}${['accepted','enroute','arrived'].includes(r.status)?`<button class="btn ghost" data-a="release">${S.cc==='release'?'Tap again: drop job (shows on your profile)':r.status==='arrived'?"I can't do this job":'Release this job'}</button>`:''}</div>`;
 }
 function vProfile(){
  const id=S.profId,p=id===S.uid&&S.me?.role==='provider'?{...S.me,id}:prov(id);if(!p)return `${head('Fundi','profBack')}<p class="mut">Profile not found.</p>`;
@@ -425,6 +448,53 @@ function vAdmin(){const all=S.reqs;return `${headTab('Admin',6)}<p class="sm mut
  <h2 class="h2" style="margin:22px 4px 12px">Fundis (${S.provs.length})</h2>${S.provs.length?`<div class="col">${S.provs.map(p=>`<div class="card row">${avatar(p,40)}<div style="flex:1"><button class="link" data-a="prof" data-v="${esc(p.id)}" style="padding:0;min-height:28px;font-weight:600;color:var(--ink)">${esc(p.name)}</button><div class="xs mut">+254 ${esc(p.phone)} · ${esc((p.areas||[]).length)} areas · ${jobs(p.id)} jobs</div></div><button class="chip" data-a="verify" data-v="${esc(p.id)}" aria-pressed="${!!p.verified}">${p.verified?'Verified':'Verify'}</button></div>`).join('')}</div>`:`<div class="card sm mut">No fundis yet.</div>`}`}
 function vOffline(){return `<div class="col" style="min-height:70dvh;justify-content:center;text-align:center;align-items:center">${logo(170)}<h1 class="h2">Can't load GariFix right now</h1><p class="sm mut" style="max-width:320px">Open this link while signed in to Claude to use the live app. If you just opened it, wait a moment and check your connection.</p></div>`}
 
+const GEO={ok:!!(window.L&&navigator.geolocation&&window.isSecureContext),watch:null,lastShare:null};
+function startMyLoc(){if(!GEO.ok||GEO.watch!==null)return;
+ GEO.watch=navigator.geolocation.watchPosition(p=>{const first=!S.myLoc;S.myLoc={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy||0),at:Date.now()};S.locDenied=false;
+  if(S.view==='request'&&S.sel.useGps!==false&&!S.sel.areaTouched)S.sel.area=nearestArea(llOf(S.myLoc));
+  shareLoc(false);if(first||S.view==='request'){S._live=true;render()}else updateMap()},
+ e=>{GEO.watch=null;S.locDenied=e.code===1;if(e.code===1)toast('Location is off. Allow location for GariFix in your browser settings.');S._live=true;render()},
+ {enableHighAccuracy:true,maximumAge:15000,timeout:25000})}
+async function shareLoc(force){
+ if(!S.me||S.me.role!=='provider'||!S.me.online||!S.myLoc||!db)return;
+ const L=GEO.lastShare,now=Date.now(),moved=L?hav([L.lat,L.lng],llOf(S.myLoc))*1000:1e9;
+ if(!force&&L&&!(moved>40&&now-L.at>15000)&&now-L.at<60000)return;
+ GEO.lastShare={lat:S.myLoc.lat,lng:S.myLoc.lng,at:now};
+ try{await db.doc('profiles/'+S.uid).update({loc:{lat:+S.myLoc.lat.toFixed(5),lng:+S.myLoc.lng.toFixed(5),at:now}})}catch(e){}
+}
+let MAP=null,MAPEL=null,LAYER=null,MAPKEY='';
+const mapSlot=(key,hint)=>GEO.ok?`<div class="mapslot" data-key="${esc(key)}">${hint?`<span class="maphint">${hint}</span>`:''}</div>`:'';
+function pinIcon(txt,cls){return L.divIcon({className:'',html:`<div class="pin ${cls}"><span>${esc(txt)}</span></div>`,iconSize:[34,34],iconAnchor:[17,34]})}
+const meIcon=()=>L.divIcon({className:'',html:'<div class="me-dot"></div>',iconSize:[18,18],iconAnchor:[9,9]});
+function mountMap(){
+ const slot=document.querySelector('.mapslot');if(!slot||!window.L)return;
+ if(!MAPEL){MAPEL=document.createElement('div');MAPEL.className='mapbox'}
+ slot.appendChild(MAPEL);
+ if(!MAP){MAP=L.map(MAPEL,{zoomControl:false,attributionControl:true}).setView(CBD,13);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(MAP);
+  L.control.zoom({position:'bottomright'}).addTo(MAP);LAYER=L.layerGroup().addTo(MAP)}
+ else MAP.invalidateSize();
+ const key=slot.dataset.key;drawMap(key,key!==MAPKEY);MAPKEY=key;
+}
+function updateMap(){if(MAPEL&&MAPEL.isConnected)drawMap(MAPKEY,false)}
+function drawMap(key,fit){
+ if(!MAP)return;LAYER.clearLayers();const pts=[];const add=(ll,icon,click,title)=>{const m=L.marker(ll,{icon,title:title||'',keyboard:!!click});if(click)m.on('click',click);m.addTo(LAYER);pts.push(ll);return m};
+ const me=S.myLoc?llOf(S.myLoc):null;
+ const [mode,id]=key.split(':');
+ if(mode==='home'){
+  S.provs.filter(p=>p.online&&freshLoc(p.loc)&&p.id!==S.uid&&(!me||hav(me,llOf(p.loc))<=40)).forEach(p=>add(llOf(p.loc),pinIcon(initials(p.name),'pin-o'),()=>act('prof',p.id),p.name));
+  if(me)add(me,meIcon(),null,'You');
+ }else if(mode==='job'){
+  const r=S.reqs.find(x=>x.id===id);if(r){add(reqLL(r),pinIcon('You','pin-b'),null,'You');const p=prov(r.pid);
+   if(p&&freshLoc(p.loc)){add(llOf(p.loc),pinIcon(initials(p.name),'pin-o'),null,p.name);L.polyline([llOf(p.loc),reqLL(r)],{color:'#2340D0',weight:4,dashArray:'6 8'}).addTo(LAYER)}}
+ }else if(mode==='pjob'){
+  const r=S.reqs.find(x=>x.id===id);if(r){add(reqLL(r),pinIcon(initials(r.cname),'pin-b'),null,r.cname);if(me){add(me,meIcon(),null,'You');L.polyline([me,reqLL(r)],{color:'#F46A25',weight:4,dashArray:'6 8'}).addTo(LAYER)}}
+ }else if(mode==='jobs'){
+  S.reqs.filter(matches).forEach(r=>{const ll=reqLL(r).map(v=>Math.round(v*100)/100);add(ll,pinIcon('!','pin-o'),()=>{const el=document.getElementById('job-'+r.id);if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},SL[r.service]+' · '+r.area)});
+  if(me)add(me,meIcon(),null,'You');
+ }
+ if(fit){if(pts.length>1)MAP.fitBounds(L.latLngBounds(pts).pad(.25),{maxZoom:16});else if(pts.length===1)MAP.setView(pts[0],15);else MAP.setView(me||CBD,13)}
+}
 function navHtml(){const P=S.me.role==='provider';const tabs=P?[['jobs','Jobs','list'],['earn','Earnings','coins'],['account','Account','user']]:[['home','Home','home'],['activity','Activity','clock'],['account','Account','user']];if(S.owner)tabs.push(['admin','Admin','shield']);
  return tabs.map(([k,l,i])=>`<button data-a="tab" data-v="${k}" ${S.tab===k?'aria-current="page"':`aria-label="${l}"`}>${ic(i,22)}${S.tab===k?l:''}</button>`).join('')}
 
@@ -439,6 +509,7 @@ function render(){
  else if(v==='main'){const t=S.tab;h=t==='admin'?vAdmin():t==='account'?vAccount():S.me.role==='provider'?(t==='earn'?vEarn():vJobs()):(t==='activity'?vActivity():vHome())}
  document.body.classList.toggle('blue',['onboard','boot'].includes(v));
  $('#app').innerHTML=h;
+ try{mountMap()}catch(e){}
  const nav=$('#nav');const showNav=v==='main'&&S.me;nav.hidden=!showNav;if(showNav)nav.innerHTML=navHtml();
 }
 document.addEventListener('focusout',()=>setTimeout(()=>{if(deferred)render()},50));
@@ -479,7 +550,7 @@ async function act(a,v){
  case 'addSvc':{const t=$('#xs');if(t&&addExtra(t.value)){S.addSvc=false;render()}break}
  case 'delSvc':S.form.extra.splice(+v,1);render();break;
  case 'tg':{const[k,val]=v.split('|');const L=S.form[k]||(S.form[k]=[]);const i=L.indexOf(val);i<0?L.push(val):L.splice(i,1);render();break}
- case 'newReq':S.sel={service:v,problem:PROBLEMS[v][0],custom:'',area:S.sel.area||'',landmark:'',note:''};go('request');break;
+ case 'newReq':S.sel={service:v,problem:PROBLEMS[v][0],custom:'',area:(GEO.ok&&S.myLoc)?nearestArea(llOf(S.myLoc)):(S.sel.area||''),landmark:'',note:''};go('request');break;
  case 'selSvc':S.sel.service=v;S.sel.problem=PROBLEMS[v][0];render();break;
  case 'selRad':S.sel.radius=+v;render();break;
  case 'selProb':S.sel.problem=v;render();if(v===OTHER){const c=$('#cp');if(c)c.focus()}break;
@@ -507,7 +578,10 @@ async function act(a,v){
  case 'photo':{const p=S.profId===S.uid?S.me:prov(S.profId);const ph=(p?.photos||[])[+v];if(!ph)break;const lb=$('#lb');lb.innerHTML=`<img src="${blobSrc(ph.id)}" alt="${esc(ph.cap||'Work photo')}">${ph.cap?`<div style="color:#fff;font-weight:600">${esc(ph.cap)}</div>`:''}<button class="btn ghost" data-a="lbclose" style="width:auto;padding:0 28px">Close</button>`;lb.hidden=false;break}
  case 'lbclose':$('#lb').hidden=true;break;
  case 'delphoto':{if(S.cc!=='del'+v){S.cc='del'+v;toast('Tap the X again to remove this photo');break}S.cc=null;const L=[...(S.me.photos||[])];const [gone]=L.splice(+v,1);try{await db.doc('profiles/'+S.uid).update({photos:L});if(gone&&assets)assets.delete(gone.id).catch(()=>{})}catch(e){fail(e)}break}
- case 'online':try{await db.doc('profiles/'+S.uid).update({online:!S.me.online})}catch(e){fail(e)}break;
+ case 'online':{const on=!S.me.online;try{await db.doc('profiles/'+S.uid).update(on?{online:true}:{online:false,loc:null});GEO.lastShare=null;if(on){startMyLoc();setTimeout(()=>shareLoc(true),300)}}catch(e){fail(e)}break}
+ case 'locOn':startMyLoc();break;
+ case 'gpsOn':S.sel.useGps=true;S.sel.areaTouched=false;startMyLoc();if(S.myLoc)S.sel.area=nearestArea(llOf(S.myLoc));render();break;
+ case 'gpsOff':S.sel.useGps=false;render();break;
  case 'accept':await accept(v);break;
  case 'callOk':if(r){await upd(r.id,{callC:true});toast('Thanks! Your fundi can now start the journey.')}break;
  case 'callF':if(r){await upd(r.id,{callF:true});toast(r.callC?'Both confirmed. Start the journey.':'Waiting for the client to confirm.')}break;
@@ -561,6 +635,7 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='cd')S.code=t.value.replace(/\D/g,'').slice(0,4);
  if(t.dataset.f)S.form[t.dataset.f]=t.value;
  if(t.dataset.s)S.sel[t.dataset.s]=t.value;
+ if(t.id==='ar')S.sel.areaTouched=true;
  if(t.id==='qn')S.qnote=t.value;
  if(t.id==='rv')S.rv=t.value;
  if(t.dataset.q){const[i,k]=t.dataset.q.split('|');S.q[+i][k]=k==='a'?t.value.replace(/\D/g,''):t.value;if(k==='a'){t.value=S.q[+i].a;const q=$('#qtot');if(q)q.textContent=fmt(S.q.reduce((a,x)=>a+(+x.a||0),0))}}
@@ -575,7 +650,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const id=e.targe
   const data={role:f.role,name:f.name.trim().slice(0,60),phone:S.me?.phone||S.phone,car:(f.car||'').slice(0,60),services:f.role==='provider'?f.services:[],areas:f.role==='provider'?f.areas:[],extra:f.role==='provider'?(f.extra||[]).slice(0,10):[],callout:f.role==='provider'?Math.min(5000,+String(f.callout||'').replace(/\D/g,'')||0):0,bio:f.role==='provider'?String(f.bio||'').trim().slice(0,300):'',years:f.role==='provider'?Math.min(60,+String(f.years||'').replace(/\D/g,'')||0)||'':'',workshop:f.role==='provider'?String(f.workshop||'').trim().slice(0,80):'',photos:S.me?.photos||[],avatar:S.me?.avatar||'',online:S.me?.online||false,verified:S.me?.verified||false,createdAt:S.me?.createdAt||Date.now()};
   S.pending=true;render();try{await db.doc('profiles/'+S.uid).set(data);S.pending=false;S.view='main';S.tab=f.role==='provider'?'jobs':'home';render();toast(S.me?'Saved':'Welcome to GariFix!')}catch(err){S.pending=false;fail(err)}}
  if(id==='fReq'){const s=S.sel;const prob=s.problem===OTHER?String(s.custom||'').trim().slice(0,80):s.problem;if(!prob){toast('Type the problem in a few words');return}if(!s.area){toast('Choose your area');return}if(!s.landmark.trim()){toast('Add a landmark so the fundi can find you');return}
-  S.pending=true;render();try{const ref=await db.collection('requests').add({cid:S.uid,cname:S.me.name,cphone:S.me.phone,car:S.me.car||'',service:s.service,problem:prob,custom:s.problem===OTHER,radius:s.radius||5,area:s.area,landmark:s.landmark.trim().slice(0,120),note:s.note.trim().slice(0,300),status:'open',code:String(1000+Math.floor(Math.random()*9000)),createdAt:Date.now(),openedAt:Date.now(),updatedAt:Date.now()});S.pending=false;S.jobId=ref.id;go('job')}catch(err){S.pending=false;fail(err)}}
+  S.pending=true;render();try{const ref=await db.collection('requests').add({cid:S.uid,cname:S.me.name,cphone:S.me.phone,car:S.me.car||'',service:s.service,problem:prob,custom:s.problem===OTHER,...(GEO.ok&&S.myLoc&&s.useGps!==false&&Date.now()-S.myLoc.at<180000?{loc:{lat:+S.myLoc.lat.toFixed(5),lng:+S.myLoc.lng.toFixed(5),acc:S.myLoc.acc||0}}:{}),radius:s.radius||5,area:s.area,landmark:s.landmark.trim().slice(0,120),note:s.note.trim().slice(0,300),status:'open',code:String(1000+Math.floor(Math.random()*9000)),createdAt:Date.now(),openedAt:Date.now(),updatedAt:Date.now()});S.pending=false;S.jobId=ref.id;go('job')}catch(err){S.pending=false;fail(err)}}
  if(id==='fMove'){const r=S.reqs.find(x=>x.id===S.jobId);const ar=($('#mar')||{}).value,lm=String(($('#mlm')||{}).value||'').trim();if(!r)return;if(!lm){toast('Add a landmark');return}
   S.moveEdit=false;await upd(r.id,{area:ar,landmark:lm.slice(0,120),callF:false,callC:true,moved:true});toast('Location updated. Your fundi needs to confirm the new spot.')}
  if(id==='fArrive'){const v=($('#jc')||{}).value||'';const r=S.reqs.find(x=>x.id===S.jobId);if(!r)return;if(v.replace(/\D/g,'')!==String(r.code)){S.tries=(S.tries||0)+1;toast(S.tries>=3?'Wrong code 3 times. Call the client to check.':'That code is not right. Ask the client again.');return}S.tries=0;await upd(r.id,{status:'arrived',arrivedAt:Date.now()});S.q=[{l:'',a:''}];toast('Arrival confirmed')}
@@ -614,7 +689,8 @@ async function boot(){
  db.collection('profiles').where('role','==','provider').onSnapshot(s=>{S.provs=s.docs.map(d=>({id:d.id,...d.data()}));S._live=true;render()},()=>{});
 }
 boot();
-setInterval(()=>{if(S.me&&['job','pjob','main'].includes(S.view)){S._live=true;render()}},30000);
+try{navigator.permissions&&navigator.permissions.query({name:'geolocation'}).then(p=>{if(p.state==='granted')startMyLoc()}).catch(()=>{})}catch(e){}
+setInterval(()=>{shareLoc(false);if(S.me&&['job','pjob','main'].includes(S.view)){S._live=true;render()}},30000);
 }
 </script>
 <script>if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});</script>
