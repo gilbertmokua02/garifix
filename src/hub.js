@@ -192,7 +192,8 @@ export class HubCore {
     if (row && now - row.hour_start < 60 * MIN) { hourStart = row.hour_start; sends = row.sends + 1; if (row.sends >= 5) throw new ApiError(429, "too_many", "Too many codes for this number. Try again in an hour."); }
     const fixed = this.testCode(phone);
     const code = fixed || digits(4);
-    if (!fixed) {
+    const open = !fixed && /^(1|on|true|yes)$/i.test(String(this.env.OPEN_SIGNIN || ""));
+    if (!fixed && !open) {
       if (this.smsMode() === "none") throw new ApiError(503, "sms_off", "SMS sign-in is not switched on yet. Please try again later.");
       const ok = await this.sendSms(phone, `GariFix code: ${code}. It expires in 10 minutes. Never share this code with anyone.\n\n@${this.otpHost || "garifix.garifix.workers.dev"} #${code}`);
       if (!ok) {
@@ -209,7 +210,7 @@ export class HubCore {
     }
     this.sql.exec(`INSERT INTO otps(phone,ch,exp,tries,sent_at,hour_start,sends) VALUES(?,?,?,?,?,?,?) ON CONFLICT(phone) DO UPDATE SET ch=excluded.ch, exp=excluded.exp, tries=0, sent_at=excluded.sent_at, hour_start=excluded.hour_start, sends=excluded.sends`,
       phone, await sha(phone + ":" + code + ":" + (this.env.CODE_PEPPER || "gf")), now + OTP_TTL, 0, now, hourStart, sends);
-    return { ok: true, to: "+" + phone, resendIn: 60 };
+    return { ok: true, to: "+" + phone, resendIn: 60, ...(open ? { open: code } : {}) };
   }
   async otpVerify(b, ip) {
     const phone = normPhone(b.phone); const code = String(b.code || "");
