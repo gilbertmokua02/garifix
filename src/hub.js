@@ -1,6 +1,7 @@
 // GariFix backend logic: one Durable Object ("Hub") that stores all data in SQLite,
 // checks every change on the server, and pushes live updates to phones over WebSockets.
 // This file has no Cloudflare-only imports so it can also be tested in Node.
+import { makeVapid, sendPush } from "./push.js";
 
 export const AREAS = ["Thika Town CBD","Section 9","Blue Post / Chania","Makongeni","Kiandutu","Landless","Ngoingwa","Kiganjo","Thika Superhighway","Witeithie","Gatuanyaga","Gatundu","Juja","Ruiru"];
 export const SERVICES = ["mechanic","towing","tyres","battery","electrical","body"];
@@ -8,6 +9,7 @@ const RADII = [5, 10, 20, 40];
 const ETAS = [10, 20, 30, 45];
 const ACTIVE = ["open","accepted","enroute","arrived","quoted","approved","completed","cashpending","disputed"];
 const MIN = 60000;
+const hav = (a, b) => { const R = 6371, t = x => x * Math.PI / 180, dLa = t(b.lat - a.lat), dLo = t(b.lng - a.lng); const h = Math.sin(dLa / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 const OTP_TTL = 10 * MIN, SESSION_TTL = 90 * 24 * 60 * MIN;
 
 class ApiError extends Error {
@@ -50,8 +52,9 @@ const json = (o, status = 200) => new Response(JSON.stringify(o), { status, head
 export class HubCore {
   // sql: { exec(query, ...binds) -> cursor with toArray() }
   // sockets: { list() -> [ws], accept(ws, attachment) }
-  constructor(sql, env, sockets, fetchImpl) {
+  constructor(sql, env, sockets, fetchImpl, waitUntil) {
     this.sql = sql; this.env = env || {}; this.sockets = sockets; this.fetch_ = fetchImpl || ((...a) => fetch(...a));
+    this.defer = waitUntil || (p => { this.pending = (this.pending || []).concat(p); });
     this.limits = new Map();
     this.migrate();
   }
@@ -66,6 +69,8 @@ export class HubCore {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS photos(id TEXT PRIMARY KEY, uid TEXT NOT NULL, type TEXT NOT NULL, b64 TEXT NOT NULL, created INTEGER NOT NULL)`);
     try { this.sql.exec(`ALTER TABLE photos ADD COLUMN private INTEGER NOT NULL DEFAULT 0`); } catch (e) { /* column exists */ }
     this.sql.exec(`CREATE TABLE IF NOT EXISTS visits(day TEXT NOT NULL, kind TEXT NOT NULL, vid TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(day, kind, vid))`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY, uid TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY, by TEXT NOT NULL, pid TEXT NOT NULL, job TEXT, reason TEXT NOT NULL, note TEXT, created INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0)`);
   }
 
@@ -100,6 +105,7 @@ export class HubCore {
     const ip = req.headers.get("cf-connecting-ip") || "local";
     try {
       if (path === "/api/health") return json({ ok: true, sms: this.smsMode() !== "none" });
+      if (path === "/api/push/key" && m === "GET") return json({ key: (await this.vapid()).pub });
       if (path === "/api/visit" && m === "POST") { if (this.limit("visit:" + ip, 60, 60 * MIN)) { const b = await this.body(req); this.visit(b); } return json({ ok: true }); }
       if (path === "/api/otp/send" && m === "POST") return json(await this.otpSend(await this.body(req), ip));
       if (path === "/api/otp/verify" && m === "POST") return json(await this.otpVerify(await this.body(req), ip));
@@ -126,6 +132,9 @@ export class HubCore {
       const pp = path.match(/^\/api\/private-photo\/(p_[a-f0-9]{16})$/);
       if (pp && m === "GET") return this.privatePhotoGet(uid, pp[1]);
       if (path === "/api/idv" && m === "POST") { const b = await this.body(req); this.idvSubmit(uid, b); return this.done(uid); }
+      if (path === "/api/push/sub" && m === "POST") { this.pushSub(uid, await this.body(req)); return json({ ok: true }); }
+      if (path === "/api/push/unsub" && m === "POST") { const b = await this.body(req); this.sql.exec(`DELETE FROM push_subs WHERE endpoint=? AND uid=?`, String(b.endpoint || ""), uid); return json({ ok: true }); }
+      if (path === "/api/push/test" && m === "POST") { this.notify([uid], { title: "GariFix alerts are on", body: "You'll get job updates here, even when the app is closed.", tag: "test" }); return json({ ok: true }); }
       if (path === "/api/report" && m === "POST") { const b = await this.body(req); this.reportCreate(uid, b); return this.done(uid); }
       if (path === "/api/admin/report-done" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); this.sql.exec(`UPDATE reports SET done=1 WHERE id=?`, String(b.id || "")); return this.done(uid); }
       return json({ error: "not_found", message: "Not found." }, 404);
@@ -203,6 +212,57 @@ export class HubCore {
     this.sql.exec(`INSERT INTO sessions(th,uid,exp) VALUES(?,?,?)`, await sha(token), u.id, now + SESSION_TTL);
     this.sql.exec(`DELETE FROM sessions WHERE exp<?`, now);
     return { ok: true, token, uid: u.id };
+  }
+
+  // ---------- push notifications
+  async vapid() {
+    if (this.vapid_) return this.vapid_;
+    const row = this.one(`SELECT v FROM kv WHERE k='vapid'`);
+    if (row) return (this.vapid_ = JSON.parse(row.v));
+    const v = await makeVapid(); this.sql.exec(`INSERT OR IGNORE INTO kv(k,v) VALUES('vapid',?)`, JSON.stringify(v));
+    return (this.vapid_ = JSON.parse(this.one(`SELECT v FROM kv WHERE k='vapid'`).v));
+  }
+  pushSub(uid, b) {
+    const ep = String(b.endpoint || ""); let host = "";
+    try { const u = new URL(ep); if (u.protocol !== "https:") throw 0; host = u.hostname; } catch (e) { throw bad("bad_sub", "Could not turn on alerts on this phone."); }
+    const okHost = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com|android\.googleapis\.com|push\.test)$/.test(host);
+    const k = b.keys || {};
+    if (!okHost || ep.length > 800 || !/^[A-Za-z0-9_-]{80,100}$/.test(String(k.p256dh || "")) || !/^[A-Za-z0-9_-]{16,32}$/.test(String(k.auth || ""))) throw bad("bad_sub", "Could not turn on alerts on this phone.");
+    this.sql.exec(`INSERT INTO push_subs(endpoint,uid,p256dh,auth,created) VALUES(?,?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET uid=excluded.uid, p256dh=excluded.p256dh, auth=excluded.auth`, ep, uid, k.p256dh, k.auth, Date.now());
+    const mine = this.q(`SELECT endpoint FROM push_subs WHERE uid=? ORDER BY created DESC`, uid);
+    for (const x of mine.slice(5)) this.sql.exec(`DELETE FROM push_subs WHERE endpoint=?`, x.endpoint);
+  }
+  notify(uids, msg) {
+    const list = [...new Set(uids.filter(Boolean))]; if (!list.length) return;
+    const subs = this.q(`SELECT endpoint,uid,p256dh,auth FROM push_subs WHERE uid IN (${list.map(() => "?").join(",")})`, ...list);
+    if (!subs.length) return;
+    const subject = "https://" + (this.otpHost || "garifix.garifix.workers.dev");
+    const run = (async () => {
+      const v = await this.vapid();
+      await Promise.allSettled(subs.map(async s => {
+        try { const st = await sendPush(this.fetch_, v, s, msg, subject); if (st === 404 || st === 410) this.sql.exec(`DELETE FROM push_subs WHERE endpoint=?`, s.endpoint); }
+        catch (e) { /* push service unreachable; try again next event */ }
+      }));
+    })();
+    this.defer(run);
+  }
+  pushNewJob(r) {
+    const near = (p) => (p.areas || []).includes(r.area) || (p.loc && r.loc && hav(p.loc, r.loc) <= (r.radius || 5));
+    const fundis = this.q(`SELECT uid, data FROM profiles WHERE role='provider'`).map(x => ({ ...JSON.parse(x.data), uid: x.uid }))
+      .filter(p => p.uid !== r.cid && p.online && p.verified && !p.suspended && ((p.services || []).includes(r.service) || ((p.extra || []).length && r.custom)) && near(p));
+    this.notify(fundis.map(p => p.uid), { title: "New job near you", body: `${r.problem} · ${r.area}`, tag: "job-" + r.id, job: r.id });
+  }
+  pushChange(prev, r) {
+    if (prev === r.status) return;
+    const f = String(r.pname || "Your fundi").split(" ")[0], c = String(r.cname || "The driver").split(" ")[0];
+    const toC = { accepted: [`${f} accepted your request`, "Expect a call now. Confirm the call so they can set off."], enroute: [`${f} is on the way`, r.eta ? `About ${r.eta} minutes. Track them live in the app.` : "Track them live in the app."],
+      arrived: [`${f} has arrived`, "Check their face and plate, then give your job code."], quoted: ["Your quote is ready", "Approve it before any work starts."],
+      completed: ["Work done", "Check your car, then pay your fundi."], open: ["Finding another fundi", "Your request is back with fundis nearby."] }[r.status];
+    const toP = { approved: [`${c} approved your quote`, "You can start the work."], cashpending: [`${c} says they paid`, "Confirm the payment to close the job."],
+      cancelled: [`${c} cancelled the job`, "No need to travel. Look out for the next one."] }[r.status];
+    if (toC && prev !== undefined) this.notify([r.cid], { title: toC[0], body: toC[1], tag: "job-" + r.id, job: r.id });
+    if (toP && r.pid) this.notify([r.pid], { title: toP[0], body: toP[1], tag: "job-" + r.id, job: r.id });
+    if (r.status === "paid") { this.notify([r.cid], { title: "Payment confirmed", body: `Please rate ${f} so other drivers know.`, tag: "job-" + r.id, job: r.id }); this.notify([r.pid], { title: "Payment confirmed", body: "Nice work! The job is closed.", tag: "job-" + r.id, job: r.id }); }
   }
 
   // ---------- visitor statistics (anonymous: a random id per browser, no IP or personal data stored)
@@ -344,7 +404,7 @@ export class HubCore {
     const r = { id: "r_" + rand(8), cid: uid, cname: me.name, cphone: localFmt(u.phone), car: me.car || "", service: d.service, problem, custom: !!d.custom, area: d.area, landmark, note: longStr(d.note, 300), photos: (Array.isArray(d.photos) ? d.photos : []).filter(id => typeof id === "string" && !!this.one(`SELECT id FROM photos WHERE id=? AND uid=? AND private=0`, id, uid)).slice(0, 3),
       radius: RADII.includes(Number(d.radius)) ? Number(d.radius) : 5, status: "open", code: digits(4), createdAt: now, openedAt: now, updatedAt: now };
     const loc = cleanLoc(d.loc, now); if (loc) { delete loc.at; r.loc = loc; }
-    this.saveReq(r); return r.id;
+    this.saveReq(r); this.pushNewJob(r); return r.id;
   }
   reqUpdate(uid, id, d) {
     const r = this.getReq(id); if (!r) throw bad("not_found", "That job no longer exists.");
@@ -437,8 +497,9 @@ export class HubCore {
       else if (isP && r.status === "cashpending") patch = { status: "disputed", disputeNote: "Fundi says the payment was not received." };
       else throw nope();
     } else throw nope();
+    const prevStatus = r.status;
     Object.assign(r, patch, { updatedAt: now });
-    this.saveReq(r);
+    this.saveReq(r); this.pushChange(prevStatus, r); if (r.status === "open" && prevStatus !== "open") this.pushNewJob(r);
   }
 
   // ---------- what each person is allowed to see

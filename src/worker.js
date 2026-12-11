@@ -17,7 +17,7 @@ export class Hub extends DurableObject {
         return new Response(null, { status: 101, webSocket: client });
       },
     };
-    ctx.blockConcurrencyWhile(async () => { this.core = new HubCore(ctx.storage.sql, env, sockets); });
+    ctx.blockConcurrencyWhile(async () => { this.core = new HubCore(ctx.storage.sql, env, sockets, undefined, p => ctx.waitUntil(p)); });
   }
   async fetch(request) { return this.core.handle(request); }
   async webSocketMessage(ws, message) {

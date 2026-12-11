@@ -209,7 +209,11 @@ window.GF_LIVE={
  report:function(d){return api('/report',{json:d})},
  adminReject:function(id,note){return api('/admin/verify',{json:{uid:id,verified:false,reject:true,note:note}})},
  reportDone:function(id){return api('/admin/report-done',{json:{id:id}})},
- stats:function(){return state&&state.stats||null}};
+ stats:function(){return state&&state.stats||null},
+ pushKey:async function(){var j=await api('/push/key');return j.key},
+ pushSub:function(sub){return api('/push/sub',{json:sub})},
+ pushUnsub:function(ep){return api('/push/unsub',{json:{endpoint:ep}})},
+ pushTest:function(){return api('/push/test',{json:{}})}};
 if(token){connect();startPoll()}
 try{if(!sessionStorage.getItem('gf-visit')){sessionStorage.setItem('gf-visit','1');var vid=localStorage.getItem('gf-vid');if(!vid){vid=Math.random().toString(36).slice(2,12)+Date.now().toString(36);localStorage.setItem('gf-vid',vid)}fetch('/api/visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'app',vid:vid}),keepalive:true}).catch(function(){})}}catch(e){}
 return{db:db,user:user,assets:assets};
@@ -388,7 +392,7 @@ function vHome(){
  ${a?`<button class="btn" data-a="openJob" data-v="${esc(a.id)}" style="background:#fff;color:#2340D0;font-weight:700">Follow your request</button>`:`<button class="btn or" data-a="newReq" data-v="mechanic">Get help now</button>`}</div></div>
  <div style="height:16px"></div>
  ${a?`<button class="card row" data-a="openJob" data-v="${esc(a.id)}" style="width:100%;border:0;text-align:left;margin-bottom:12px;box-shadow:inset 0 0 0 2px var(--blue)"><div class="ico">${ic('route')}</div><div style="flex:1"><div style="font-weight:600">${esc(SL[a.service]||'Request')} · ${esc(STEPL[a.status])}</div><div class="xs mut">${esc(a.area)} · tap to follow</div></div>${ic('back',20)}</button>`:''}
- <div class="row sp" style="margin:24px 4px 12px"><h2 class="h2">Services</h2><span class="xs mut">Thika area</span></div>
+ ${pushCard()} <div class="row sp" style="margin:24px 4px 12px"><h2 class="h2">Services</h2><span class="xs mut">Thika area</span></div>
  <div class="grid3">${SERVICES.map(s=>`<button class="tile" data-a="newReq" data-v="${s.k}" ${a?'disabled':''}><span class="ico">${ic(s.i)}</span>${s.l}</button>`).join('')}</div>
  <div class="row sp" style="margin:24px 4px 12px"><h2 class="h2">Fundis near you</h2>${GEO.ok&&S.myLoc?`<span class="badge b-ok">● Live</span>`:''}</div>
  ${GEO.ok?(S.myLoc?`<div style="margin-bottom:12px">${mapSlot('home',`${S.provs.filter(p=>p.online&&freshLoc(p.loc)).length} fundi${S.provs.filter(p=>p.online&&freshLoc(p.loc)).length===1?'':'s'} live on the map`)}</div>`:`<button class="card row" data-a="locOn" style="width:100%;border:0;text-align:left;margin-bottom:12px"><span class="ico">${ic('pin')}</span><div style="flex:1"><div style="font-weight:600">${S.locDenied?'Location is blocked':'Show fundis on the map'}</div><div class="xs mut">${S.locDenied?'Allow location for this site in your browser settings, then tap here.':'See fundis near you live, as they move.'}</div></div></button>`):''}
@@ -479,7 +483,8 @@ function matches(r){return r.status==='open'&&!expired(r)&&!(r.released||[]).inc
 function vJobs(){
  const m=S.me,open=S.reqs.filter(matches),mine=S.reqs.filter(r=>r.pid===S.uid&&!ENDED.includes(r.status));
  return `<div class="row sp" style="margin:10px 0 18px"><div><div class="sm mut">Fundi mode</div><h1 class="t" style="font-size:28px">${esc(m.name)}</h1></div><div class="row" style="gap:10px">${logo(84)}${themeBtn()}</div></div>
- ${m.verified?'':`<div class="card row sm" style="background:var(--warnbg);color:var(--warn);margin-bottom:12px">${ic('shield',20)}<span>Verification pending. Drivers see "Not yet verified" on your profile until the GariFix team checks your details.</span></div>`}
+ ${m.verified?'':LIVE()?(()=>{const st=idvStatus(m);return `<button class="card row" data-a="idv" style="margin-bottom:12px;gap:12px;border:0;width:100%;text-align:left;box-shadow:inset 0 0 0 2px var(--or)"><span class="ico">${ic('shield')}</span><span style="flex:1"><span style="display:block;font-weight:700">${st[1]==='Not verified'?'Get verified to start getting jobs':st[1]}</span><span class="xs mut">${esc(st[2])}</span></span>${ic('back',18).replace('<svg','<svg style="transform:rotate(180deg)"')}</button>`})():`<div class="card row sm" style="background:var(--warnbg);color:var(--warn);margin-bottom:12px">${ic('shield',20)}<span>Verification pending. Drivers see "Not yet verified" on your profile until the GariFix team checks your details.</span></div>`}
+ ${m.verified?pushCard():''}
  <div class="card row sp" style="${m.online?'background:var(--bluebg);color:var(--onp)':''}"><div><div style="font-weight:700;font-size:18px">${m.online?'You are online':'You are offline'}</div><div class="xs" style="opacity:.8">${m.online?(GEO.ok?(S.myLoc?'Clients nearby see you live on the map.':'Turn on location so clients can see you.'):'Drivers in your areas can find you.'):'Go online to receive new jobs.'}</div></div>
  <button role="switch" aria-checked="${!!m.online}" aria-label="Online" data-a="online" style="width:64px;height:36px;border-radius:18px;border:0;padding:3px;background:${m.online?'var(--or)':'var(--line)'};display:flex;justify-content:${m.online?'flex-end':'flex-start'}"><span style="width:30px;height:30px;border-radius:15px;background:#fff;display:block"></span></button></div>
  ${m.online&&GEO.ok?`<div style="margin-top:12px">${S.myLoc?mapSlot('jobs',`${S.reqs.filter(matches).length} open request${S.reqs.filter(matches).length===1?'':'s'} near you`):`<button class="card row" data-a="locOn" style="width:100%;border:0;text-align:left"><span class="ico">${ic('pin')}</span><div style="flex:1"><div style="font-weight:600">${S.locDenied?'Location is blocked':'Turn on location'}</div><div class="xs mut">${S.locDenied?'Allow location for this site in your browser settings.':'Show requests on the map and let clients see you coming.'}</div></div></button>`}</div>`:''}
@@ -574,6 +579,16 @@ function vFundis(){
  <div class="chips" role="group" aria-label="Sort fundis" style="margin:10px 0 12px">${[['top','Top rated'],['reviews','Most reviews'],['verified','Verified first']].map(([k,l])=>`<button class="chip" data-a="fsort" data-v="${k}" aria-pressed="${sort===k}" style="box-shadow:inset 0 0 0 1.5px var(--line)">${l}</button>`).join('')}</div>
  ${L.length?`<div class="col">${L.map(card).join('')}</div><div class="card sm mut" id="fnone" style="display:none">No fundis match that search.</div>`:`<div class="card sm mut">No fundis have joined yet.</div>`}`}
 const CARE_PHONE='254726354988';
+const PUSH_OK=()=>LIVE()&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent),STANDALONE=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+async function pushSubNow(){try{if(!PUSH_OK()||Notification.permission!=='granted')return null;const reg=await navigator.serviceWorker.ready;return await reg.pushManager.getSubscription()}catch(e){return null}}
+async function checkPush(){const sub=await pushSubNow();const on=!!sub;if(sub&&S.uid){try{await GF_LIVE.pushSub(sub.toJSON())}catch(e){}}if(S.pushOn!==on){S.pushOn=on;render()}}
+function pushCard(){if(!LIVE()||S.pushOn)return'';let hide=false;try{hide=localStorage.getItem('gf-push-hide')==='1'}catch(e){}if(hide)return'';
+ const P=S.me?.role==='provider';const why=P?'Get new jobs near you on your phone, even when GariFix is closed.':'Know the moment your fundi accepts, is on the way or arrives, even when GariFix is closed.';
+ if(!PUSH_OK()&&!(IOS&&!STANDALONE))return'';
+ return `<div class="card col" style="gap:10px;margin:12px 0;box-shadow:inset 0 0 0 2px var(--blue)"><div class="row" style="gap:12px"><span class="ico" style="background:var(--blue);color:#fff">${ic('bolt',20,2.2)}</span><div style="flex:1"><div style="font-weight:700">Turn on job alerts</div><div class="xs mut">${why}</div></div></div>
+ ${IOS&&!STANDALONE?`<div class="sm">On iPhone, first add GariFix to your Home Screen: tap <b>Share</b>, then <b>Add to Home Screen</b>. Open it from there and turn on alerts.</div>`:Notification.permission==='denied'?`<div class="sm">Alerts are blocked for this site. Open your browser settings, find GariFix under Notifications, and allow them.</div>`:`<button class="btn" data-a="pushOn">Turn on alerts</button>`}
+ <button class="link" data-a="pushHide" style="font-size:13px;color:var(--mut);padding:0">Not now</button></div>`}
 const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],DAY_ORDER=[1,2,3,4,5,6,0];
 const HOURS_OPTS=Array.from({length:48},(_,i)=>String(Math.floor(i/2)).padStart(2,'0')+':'+(i%2?'30':'00'));
 const t12=v=>{const[h,m]=v.split(':').map(Number);return `${h%12||12}${m?':'+String(m).padStart(2,'0'):''} ${h<12?'am':'pm'}`};
@@ -667,6 +682,7 @@ function vAccount(){const m=S.me;return `${headTab('Account')}
  ${waCard('Join our feedback group','Share ideas, report problems and get GariFix news on WhatsApp')}
  <div class="col" style="margin-top:14px">${m.role==='provider'?`<button class="btn" data-a="prof" data-v="${esc(S.uid)}">${ic('camera',18,2.2)} My profile · shop & work photos (${(m.photos||[]).length}/${MAX_PH})</button>`:''}<button class="btn ghost" data-a="edit">Edit profile</button>
  <button class="btn ghost" data-a="switch">${m.role==='provider'?'Switch to client (need car help)':'Switch to fundi (offer services)'}</button>
+ ${LIVE()&&(PUSH_OK()||IOS)?`<button class="btn ghost" data-a="${S.pushOn?'pushOff':'pushOn'}">${ic('bolt',18,2.2)} ${S.pushOn?'Job alerts are on · Turn off':'Turn on job alerts'}</button>`:''}
  <button class="btn ghost" data-a="guide">${ic('list',18,2.2)} How to use GariFix</button>
  <button class="btn ghost" data-a="help">${ic('phone',18,2.2)} Customer care</button>
  <button class="btn ghost" data-a="intro">Watch the intro again</button>${window.GF_DEMO?`<div class="card col" style="gap:8px;box-shadow:inset 0 0 0 1.5px var(--line)"><div class="xs mut" style="font-weight:600">DEMO MODE</div><div class="sm mut">Data stays on this phone. Use two demo users to play client and fundi on one device. You are demo user ${window.GF_DEMO.uid==='demo-a'?'A':'B'}.</div><button class="btn sm" data-a="demoSwitch" style="width:100%">Switch to demo user ${window.GF_DEMO.uid==='demo-a'?'B':'A'}</button><button class="link" data-a="demoReset" style="color:var(--warn)">Reset demo data</button></div>`:''}
@@ -795,6 +811,11 @@ async function act(a,v){
  case 'toPhoneProv':S.wantRole='provider';if(S.me&&!S.signedOut){act('switchTo','provider');break}go('phone');break;
  case 'toCode':go('code');break;
  case 'help':go('help');break;
+ case 'pushOn':{if(!PUSH_OK())break;try{const perm=await Notification.requestPermission();if(perm!=='granted'){toast('Alerts not allowed. You can turn them on later in Account.');render();break}
+  const reg=await navigator.serviceWorker.ready;const key=await GF_LIVE.pushKey();const raw=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((key.length+3)%4)),c=>c.charCodeAt(0));
+  let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});await GF_LIVE.pushSub(sub.toJSON());S.pushOn=true;render();toast('Alerts are on');GF_LIVE.pushTest().catch(()=>{})}catch(e){toast('Could not turn on alerts on this phone. Try again later.')}break}
+ case 'pushOff':{try{const sub=await pushSubNow();if(sub){await GF_LIVE.pushUnsub(sub.endpoint).catch(()=>{});await sub.unsubscribe()}}catch(e){}S.pushOn=false;render();toast('Alerts are off');break}
+ case 'pushHide':try{localStorage.setItem('gf-push-hide','1')}catch(e){}render();break;
  case 'guide':S.guideRole=null;go('guide');break;
  case 'guideRole':S.guideRole=v;render();break;
  case 'guideBack':S.view='main';render();scrollTo(0,0);break;
@@ -883,7 +904,7 @@ async function act(a,v){
  case 'demoReset':if(window.GF_DEMO){if(S.cc!=='reset'){S.cc='reset';toast('Tap Reset again to delete all demo data');break}GF_DEMO.reset()}break;
  case 'edit':startSetup();break;
  case 'switch':case 'switchTo':{const to=a==='switchTo'?v:(S.me.role==='provider'?'customer':'provider');if(to==='provider'&&!(S.me.services||[]).length){startSetup('provider')}else{try{await db.doc('profiles/'+S.uid).update({role:to,online:false});S.tab=to==='provider'?'jobs':'home';S.view='main';render();toast(to==='provider'?'Logged in as a fundi':'Logged in as a client')}catch(e){fail(e)}}break}
- case 'signout':if(window.GF_LIVE){await GF_LIVE.logout();location.reload();break}S.signedOut=true;S.phone='';S.phTouched=false;S.code='';S.slide=0;go('onboard');break;
+ case 'signout':if(window.GF_LIVE){try{const sub=await pushSubNow();if(sub){await GF_LIVE.pushUnsub(sub.endpoint).catch(()=>{});await sub.unsubscribe()}}catch(e){}await GF_LIVE.logout();location.reload();break}S.signedOut=true;S.phone='';S.phTouched=false;S.code='';S.slide=0;go('onboard');break;
  case 'verify':{const p=prov(v);if(p)try{await db.doc('profiles/'+v).update({verified:!p.verified})}catch(e){fail(e)}break}
  }
 }
@@ -917,6 +938,11 @@ async function accept(id){
   S.jobId=id;S.q=[{l:'',a:''}];S.qnote='';go('pjob');toast('Job accepted. Call the client before you leave.');
  }catch(e){fail(e)}
 }
+if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.t==='openJob'&&e.data.job)openJobById(e.data.job)})}
+function openJobById(id){const r=S.reqs.find(x=>x.id===id);if(!r||!S.me){S.wantJob=id;return}S.jobId=id;if(r.pid===S.uid&&S.me.role==='provider')go('pjob');else if(r.cid===S.uid)go('job');else{S.tab='jobs';go('main')}}
+try{const q=new URLSearchParams(location.search).get('job');if(q){S.wantJob=q;history.replaceState(null,'',location.pathname)}}catch(e){}
+setInterval(()=>{if(S.wantJob&&S.me&&S.reqs.length){const j=S.wantJob;S.wantJob=null;openJobById(j)}},800);
+setTimeout(()=>{if(PUSH_OK())checkPush()},3000);
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='xs'){e.preventDefault();act('addSvc');return}if(e.key==='Escape'&&!$('#lb').hidden)$('#lb').hidden=true});
 $('#lb').addEventListener('click',e=>{if(e.target.id==='lb')e.currentTarget.hidden=true});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;e.preventDefault();act(b.dataset.a,b.dataset.v)});
@@ -1000,7 +1026,7 @@ setInterval(()=>{shareLoc(false);if(S.me&&['job','pjob','main'].includes(S.view)
 <style>.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:30;width:min(408px,calc(100% - 32px));background:#0E1116;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 24px rgba(11,26,94,.35);font:600 14px Inter,system-ui,sans-serif}.updbar button{margin-left:auto;border:0;border-radius:14px;background:#F46A25;color:#fff;font:700 14px Inter,system-ui,sans-serif;height:40px;padding:0 16px}</style>
 <script>
 /* Keeps the installed app up to date: checks for a new version when the app is opened or brought back, and every few minutes. */
-(function(){var BUILD="a9a0bb4df3e2",shown=false;
+(function(){var BUILD="5941424c9d13",shown=false;
 function busy(){var a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
 function apply(){try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()})}catch(e){}location.reload()}
 function offer(){if(shown)return;shown=true;var d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');d.innerHTML='<span>A new version of GariFix is ready.</span><button type="button">Update</button>';d.querySelector('button').onclick=apply;document.body.appendChild(d)}

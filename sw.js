@@ -1,6 +1,6 @@
 /* GariFix service worker: always tries the network first so updates show straight away,
    and falls back to the saved copy when the phone is offline. */
-const CACHE = 'garifix-v2';
+const CACHE = 'garifix-v3';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -18,4 +18,22 @@ self.addEventListener('fetch', e => {
       return res;
     }).catch(() => caches.match(req).then(r => r || caches.match('./index.html')))
   );
+});
+
+/* Job alerts: show a phone notification even when GariFix is closed. */
+self.addEventListener('push', e => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch (_) { m = { title: 'GariFix', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(m.title || 'GariFix', {
+    body: m.body || '', icon: '/icon-192.png', badge: '/icon-192.png', tag: m.tag || undefined, renotify: !!m.tag,
+    vibrate: [200, 100, 200], data: { job: m.job || null }
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const job = e.notification.data && e.notification.data.job;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    for (const c of cs) { if (new URL(c.url).origin === location.origin && 'focus' in c) { c.postMessage({ t: 'openJob', job }); return c.focus(); } }
+    return self.clients.openWindow('/' + (job ? '?job=' + encodeURIComponent(job) : ''));
+  }));
 });
