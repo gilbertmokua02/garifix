@@ -578,7 +578,7 @@ function vFundis(){
  <input id="fq" class="in" type="search" placeholder="Search name, service or area" value="${esc(S.fq||'')}" aria-label="Search fundis">
  <div class="chips" role="group" aria-label="Sort fundis" style="margin:10px 0 12px">${[['top','Top rated'],['reviews','Most reviews'],['verified','Verified first']].map(([k,l])=>`<button class="chip" data-a="fsort" data-v="${k}" aria-pressed="${sort===k}" style="box-shadow:inset 0 0 0 1.5px var(--line)">${l}</button>`).join('')}</div>
  ${L.length?`<div class="col">${L.map(card).join('')}</div><div class="card sm mut" id="fnone" style="display:none">No fundis match that search.</div>`:`<div class="card sm mut">No fundis have joined yet.</div>`}`}
-const CARE_PHONE='254726354988';
+const CARE_PHONE='254726354988',CARE2='254797249347';
 const PUSH_OK=()=>LIVE()&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent),STANDALONE=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
 async function pushSubNow(){try{if(!PUSH_OK()||Notification.permission!=='granted')return null;const reg=await navigator.serviceWorker.ready;return await reg.pushManager.getSubscription()}catch(e){return null}}
@@ -664,6 +664,8 @@ function vHelp(){const P=S.me?.role==='provider';const L=(P?S.reqs.filter(r=>r.p
  <div class="col" style="gap:10px">
   ${tile(wa(hi+' I need help with: '),'#25D366',WA_SVG,'Chat with us on WhatsApp','Fastest way to reach customer care',1)}
   ${tile('tel:+'+CARE_PHONE,'var(--blue)',ic('phone',20,2.2),'Call customer care','+254 726 354 988',0)}
+  ${tile(`https://wa.me/${CARE2}?text=${encodeURIComponent(hi+' I need help with: ')}`,'#25D366',WA_SVG,'WhatsApp line 2','+254 797 249 347',1)}
+  ${tile('tel:+'+CARE2,'var(--blue)',ic('phone',20,2.2),'Call line 2','+254 797 249 347',0)}
  </div>
  ${L.length?`<div class="row sp" style="margin:24px 4px 10px"><h2 class="h2">Problem with a job?</h2></div><p class="xs mut" style="margin:-4px 4px 10px">Tap a job to send us its details on WhatsApp.</p>
  <div class="col" style="gap:8px">${L.map(r=>`<a class="card row" target="_blank" rel="noopener" href="${wa(`${hi} I have a problem with job ${r.id}: ${SL[r.service]||r.service} · ${r.problem||''} in ${r.area||''} (${STEPL[r.status]||r.status}). Details: `)}" style="gap:12px;text-decoration:none;color:inherit"><div class="ico">${ic((SERVICES.find(x=>x.k===r.service)||{i:'wrench'}).i)}</div><div style="flex:1;min-width:0"><div style="font-weight:600">${esc(SL[r.service]||'Job')} · ${esc(r.problem||'')}</div><div class="xs mut">${esc(r.area||'')} · ${ago(r.updatedAt||r.createdAt)} · ${esc(STEPL[r.status]||r.status)}</div></div><span class="xs" style="color:#128C4A;font-weight:700">Report</span></a>`).join('')}</div>`:''}
@@ -1026,7 +1028,7 @@ setInterval(()=>{shareLoc(false);if(S.me&&['job','pjob','main'].includes(S.view)
 <style>.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:30;width:min(408px,calc(100% - 32px));background:#0E1116;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 24px rgba(11,26,94,.35);font:600 14px Inter,system-ui,sans-serif}.updbar button{margin-left:auto;border:0;border-radius:14px;background:#F46A25;color:#fff;font:700 14px Inter,system-ui,sans-serif;height:40px;padding:0 16px}</style>
 <script>
 /* Keeps the installed app up to date: checks for a new version when the app is opened or brought back, and every few minutes. */
-(function(){var BUILD="5941424c9d13",shown=false;
+(function(){var BUILD="92fa11153bc5",shown=false;
 function busy(){var a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
 function apply(){try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()})}catch(e){}location.reload()}
 function offer(){if(shown)return;shown=true;var d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');d.innerHTML='<span>A new version of GariFix is ready.</span><button type="button">Update</button>';d.querySelector('button').onclick=apply;document.body.appendChild(d)}
