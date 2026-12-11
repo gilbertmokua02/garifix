@@ -391,6 +391,7 @@ footer .copy{border-top:1px solid #262A33;margin-top:40px;padding-top:24px;width
 </div></footer>
 
 <script>
+try{if(!sessionStorage.getItem('gf-visit-site')){sessionStorage.setItem('gf-visit-site','1');let vid=localStorage.getItem('gf-vid');if(!vid){vid=Math.random().toString(36).slice(2,12)+Date.now().toString(36);localStorage.setItem('gf-vid',vid)}fetch('/api/visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'site',vid}),keepalive:true}).catch(()=>{})}}catch(e){}
 const nav=document.getElementById('nav');
 const onScroll=()=>nav.classList.toggle('solid',scrollY>40);onScroll();addEventListener('scroll',onScroll,{passive:true});
 document.querySelectorAll('nav .links a').forEach(a=>a.addEventListener('click',()=>nav.classList.remove('open')));

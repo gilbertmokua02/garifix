@@ -64,6 +64,9 @@ export class HubCore {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS requests(id TEXT PRIMARY KEY, cid TEXT NOT NULL, pid TEXT, status TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS req_created ON requests(created)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS photos(id TEXT PRIMARY KEY, uid TEXT NOT NULL, type TEXT NOT NULL, b64 TEXT NOT NULL, created INTEGER NOT NULL)`);
+    try { this.sql.exec(`ALTER TABLE photos ADD COLUMN private INTEGER NOT NULL DEFAULT 0`); } catch (e) { /* column exists */ }
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS visits(day TEXT NOT NULL, kind TEXT NOT NULL, vid TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(day, kind, vid))`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY, by TEXT NOT NULL, pid TEXT NOT NULL, job TEXT, reason TEXT NOT NULL, note TEXT, created INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0)`);
   }
 
   // ---------- small DB helpers
@@ -97,6 +100,7 @@ export class HubCore {
     const ip = req.headers.get("cf-connecting-ip") || "local";
     try {
       if (path === "/api/health") return json({ ok: true, sms: this.smsMode() !== "none" });
+      if (path === "/api/visit" && m === "POST") { if (this.limit("visit:" + ip, 60, 60 * MIN)) { const b = await this.body(req); this.visit(b); } return json({ ok: true }); }
       if (path === "/api/otp/send" && m === "POST") return json(await this.otpSend(await this.body(req), ip));
       if (path === "/api/otp/verify" && m === "POST") return json(await this.otpVerify(await this.body(req), ip));
       const pm = path.match(/^\/api\/photo\/(p_[a-f0-9]{16})$/);
@@ -118,7 +122,12 @@ export class HubCore {
       if (path === "/api/requests" && m === "POST") { const b = await this.body(req); const id = this.reqCreate(uid, b.data); return this.done(uid, { id }); }
       const rm = path.match(/^\/api\/requests\/(r_[a-f0-9]{16})$/);
       if (rm && m === "POST") { const b = await this.body(req); this.reqUpdate(uid, rm[1], b.data || {}); return this.done(uid); }
-      if (path === "/api/photo" && m === "POST") return json(await this.photoPut(uid, req));
+      if (path === "/api/photo" && m === "POST") return json(await this.photoPut(uid, req, url.searchParams.get("private") === "1"));
+      const pp = path.match(/^\/api\/private-photo\/(p_[a-f0-9]{16})$/);
+      if (pp && m === "GET") return this.privatePhotoGet(uid, pp[1]);
+      if (path === "/api/idv" && m === "POST") { const b = await this.body(req); this.idvSubmit(uid, b); return this.done(uid); }
+      if (path === "/api/report" && m === "POST") { const b = await this.body(req); this.reportCreate(uid, b); return this.done(uid); }
+      if (path === "/api/admin/report-done" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); this.sql.exec(`UPDATE reports SET done=1 WHERE id=?`, String(b.id || "")); return this.done(uid); }
       return json({ error: "not_found", message: "Not found." }, 404);
     } catch (e) {
       if (e instanceof ApiError) return json({ error: e.code, message: e.message, ...e.extra }, e.status);
@@ -196,22 +205,48 @@ export class HubCore {
     return { ok: true, token, uid: u.id };
   }
 
+  // ---------- visitor statistics (anonymous: a random id per browser, no IP or personal data stored)
+  visit(b) {
+    const kind = ["app", "site"].includes(b.kind) ? b.kind : null; const vid = /^[a-z0-9]{8,32}$/.test(String(b.vid || "")) ? b.vid : null;
+    if (!kind || !vid) return;
+    const day = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); // Nairobi date
+    this.sql.exec(`INSERT INTO visits(day,kind,vid,n) VALUES(?,?,?,1) ON CONFLICT(day,kind,vid) DO UPDATE SET n=n+1`, day, kind, vid);
+  }
+  stats() {
+    const now = Date.now(), dayOf = t => new Date(t + 3 * 3600e3).toISOString().slice(0, 10);
+    const days = Array.from({ length: 14 }, (_, i) => dayOf(now - (13 - i) * 864e5));
+    const rows = this.q(`SELECT day, kind, COUNT(*) AS u, SUM(n) AS v FROM visits WHERE day>=? GROUP BY day, kind`, days[0]);
+    const daily = days.map(d => { const g = k => rows.find(r => r.day === d && r.kind === k) || { u: 0, v: 0 }; return { day: d, app: g("app").u, site: g("site").u, views: g("app").v + g("site").v }; });
+    const uniq = (from, kind) => this.one(`SELECT COUNT(DISTINCT vid) AS n FROM visits WHERE day>=?${kind ? " AND kind=?" : ""}`, ...(kind ? [from, kind] : [from])).n;
+    const d7 = days[7], d30 = dayOf(now - 29 * 864e5);
+    const cnt = (q, ...b) => this.one(q, ...b).n;
+    return { daily, today: { app: daily[13].app, site: daily[13].site },
+      week: { app: uniq(d7, "app"), site: uniq(d7, "site"), all: uniq(d7) }, month: { all: uniq(d30) },
+      users: { total: cnt(`SELECT COUNT(*) AS n FROM users`), new7: cnt(`SELECT COUNT(*) AS n FROM users WHERE created>=?`, now - 7 * 864e5),
+        clients: cnt(`SELECT COUNT(*) AS n FROM profiles WHERE role='customer'`), fundis: cnt(`SELECT COUNT(*) AS n FROM profiles WHERE role='provider'`) },
+      jobs: { week: cnt(`SELECT COUNT(*) AS n FROM requests WHERE created>=?`, now - 7 * 864e5), paid: cnt(`SELECT COUNT(*) AS n FROM requests WHERE status='paid'`), total: cnt(`SELECT COUNT(*) AS n FROM requests`) } };
+  }
+
   // ---------- profiles
   ownedPhoto(uid, id) { return typeof id === "string" && /^p_[a-f0-9]{16}$/.test(id) && !!this.one(`SELECT id FROM photos WHERE id=? AND uid=?`, id, uid); }
   profileSave(uid, d, isSet) {
     if (!d || typeof d !== "object") throw bad("bad_profile", "Could not read the profile.");
-    const old = this.profile(uid) || {}; const p = isSet ? { verified: !!old.verified, createdAt: old.createdAt, photos: old.photos, avatar: old.avatar } : { ...old };
+    const old = this.profile(uid) || {}; const p = isSet ? { verified: !!old.verified, createdAt: old.createdAt, photos: old.photos, avatar: old.avatar, idv: old.idv, suspended: old.suspended } : { ...old };
     const now = Date.now(); const has = k => Object.prototype.hasOwnProperty.call(d, k);
     if (has("role")) { if (!["customer", "provider"].includes(d.role)) throw bad("bad_role", "Choose client or fundi."); p.role = d.role; }
     if (has("name")) p.name = str(d.name, 60);
     if (has("car")) p.car = str(d.car, 60);
     if (has("bio")) p.bio = longStr(d.bio, 300);
     if (has("workshop")) p.workshop = str(d.workshop, 80);
+    if (has("plate")) { const v = str(d.plate, 12).toUpperCase(); if (v && !/^[A-Z0-9 ]{4,12}$/.test(v)) throw bad("bad_plate", "Enter a number plate with letters and numbers only."); p.plate = v; }
     if (has("years")) p.years = intIn(d.years, 0, 60) ?? "";
     if (has("services")) p.services = [...new Set((Array.isArray(d.services) ? d.services : []).filter(s => SERVICES.includes(s)))];
     if (has("extra")) { const seen = new Set(); p.extra = (Array.isArray(d.extra) ? d.extra : []).map(x => str(x, 30)).filter(x => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).slice(0, 15); }
     if (has("areas")) p.areas = [...new Set((Array.isArray(d.areas) ? d.areas : []).filter(a => AREAS.includes(a)))];
     if (has("callout")) p.callout = intIn(d.callout, 0, 5000) ?? 0;
+    if (has("hours")) { const h = d.hours && typeof d.hours === "object" ? d.hours : {}; const tm = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null;
+      const days = [...new Set((Array.isArray(h.days) ? h.days : []).filter(x => Number.isInteger(x) && x >= 0 && x <= 6))].sort();
+      p.hours = { days, open: tm(h.open) || "08:00", close: tm(h.close) || "18:00", allDay: !!h.allDay, emergency: !!h.emergency }; }
     if (has("mpesa")) { const v = str(d.mpesa, 24); if (v && !/^[0-9 +]{5,16}$/.test(v)) throw bad("bad_mpesa", "Enter an M-Pesa phone number or Till number, digits only."); p.mpesa = v; }
     if (has("online")) p.online = !!d.online;
     if (has("loc")) p.loc = d.loc ? cleanLoc(d.loc, now) : null;
@@ -221,11 +256,13 @@ export class HubCore {
     if (!p.role) p.role = "customer";
     if (p.role === "provider" && p.online) {
       if (!((p.services || []).length || (p.extra || []).length) || !(p.areas || []).length) throw bad("incomplete", "Add your services and areas before going online.");
+      if (old.suspended) throw new ApiError(403, "suspended", "Your account is paused while we review a report. Contact GariFix customer care.");
+      if (!old.verified) throw new ApiError(403, "not_verified", "Get verified first: upload your ID and a selfie in Account. We check it before you can take jobs.");
     }
     if (!p.online) p.loc = null;
-    p.createdAt = p.createdAt || now; p.verified = !!old.verified;
+    p.createdAt = p.createdAt || now; p.verified = !!old.verified; p.idv = old.idv; p.suspended = !!old.suspended;
     // remove photos this person no longer uses
-    const keep = new Set([...(p.photos || []).map(x => x.id), p.avatar].filter(Boolean));
+    const keep = new Set([...(p.photos || []).map(x => x.id), p.avatar, p.idv && p.idv.idPhoto, p.idv && p.idv.selfie].filter(Boolean));
     for (const id of new Set([...(old.photos || []).map(x => x.id), old.avatar].filter(Boolean))) {
       if (!keep.has(id)) this.sql.exec(`DELETE FROM photos WHERE id=? AND uid=?`, id, uid);
     }
@@ -234,11 +271,40 @@ export class HubCore {
   adminVerify(uid, b) {
     if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that.");
     const p = this.profile(b.uid); if (!p) throw bad("not_found", "Fundi not found.");
-    p.verified = !!b.verified; this.saveProfile(b.uid, p);
+    p.verified = !!b.verified;
+    if (p.verified) { p.suspended = false; if (p.idv) p.idv = { ...p.idv, status: "verified", note: "", at: Date.now() }; }
+    else { p.online = false; p.loc = null; if (b.reject && p.idv) p.idv = { ...p.idv, status: "rejected", note: longStr(b.note, 200) || "Please upload clearer photos.", at: Date.now() }; }
+    this.saveProfile(b.uid, p);
+  }
+  idvSubmit(uid, b) {
+    const p = this.profile(uid); if (!p || p.role !== "provider") throw bad("not_fundi", "Only fundis can submit ID.");
+    if (p.verified) throw bad("already", "You're already verified.");
+    const own = id => typeof id === "string" && /^p_[a-f0-9]{16}$/.test(id) && !!this.one(`SELECT id FROM photos WHERE id=? AND uid=? AND private=1`, id, uid);
+    if (!own(b.idPhoto) || !own(b.selfie)) throw bad("bad_photos", "Add both photos: your ID and a selfie holding it.");
+    const idName = str(b.idName, 60); if (idName.length < 4) throw bad("bad_name", "Type your full name exactly as it is on your ID.");
+    const old = p.idv || {};
+    for (const id of [old.idPhoto, old.selfie]) if (id && id !== b.idPhoto && id !== b.selfie) this.sql.exec(`DELETE FROM photos WHERE id=? AND uid=?`, id, uid);
+    p.idv = { status: "pending", idPhoto: b.idPhoto, selfie: b.selfie, idName, at: Date.now(), note: "" };
+    this.saveProfile(uid, p);
+  }
+  reportCreate(uid, b) {
+    const pid = String(b.pid || ""); const p = this.profile(pid); if (!p || p.role !== "provider" || pid === uid) throw bad("not_found", "Fundi not found.");
+    const reason = ["impostor", "theft", "unsafe", "overcharge", "noshow", "rude", "other"].includes(b.reason) ? b.reason : null; if (!reason) throw bad("bad_reason", "Choose what happened.");
+    if (!this.limit("report:" + uid, 6, 60 * MIN)) throw new ApiError(429, "too_many", "Too many reports. Please contact customer care.");
+    const jobId = /^r_[a-f0-9]{16}$/.test(String(b.job || "")) ? b.job : null;
+    const job = jobId ? this.getReq(jobId) : null;
+    const hadJob = job ? (job.cid === uid && job.pid === pid) : !!this.one(`SELECT id FROM requests WHERE cid=? AND pid=? LIMIT 1`, uid, pid);
+    this.sql.exec(`INSERT INTO reports(id,by,pid,job,reason,note,created) VALUES(?,?,?,?,?,?,?)`, "rp_" + rand(8), uid, pid, jobId, reason, longStr(b.note, 300), Date.now());
+    // serious reports from a real client of this fundi pause the fundi until an admin reviews
+    if (hadJob && ["impostor", "theft", "unsafe"].includes(reason)) { p.suspended = true; p.online = false; p.loc = null; this.saveProfile(pid, p); }
+    // "this isn't my fundi": stop the job at once, no fee for the client
+    if (job && job.cid === uid && reason === "impostor" && ["accepted", "enroute", "arrived", "quoted"].includes(job.status)) {
+      Object.assign(job, { status: "cancelled", cancelReason: "impostor", noFee: true, updatedAt: Date.now() }); this.saveReq(job);
+    }
   }
 
   // ---------- photos
-  async photoPut(uid, req) {
+  async photoPut(uid, req, priv) {
     const type = (req.headers.get("content-type") || "").split(";")[0].trim();
     if (!["image/jpeg", "image/png", "image/webp"].includes(type)) throw bad("bad_type", "Please upload a photo (JPG, PNG or WebP).");
     if (!this.limit("photo:" + uid, 30, 60 * MIN)) throw new ApiError(429, "too_many", "Too many uploads. Try again later.");
@@ -247,13 +313,19 @@ export class HubCore {
     const count = this.one(`SELECT COUNT(*) AS n FROM photos WHERE uid=?`, uid).n;
     if (count >= 40) throw bad("too_many_photos", "You have too many photos. Remove some first.");
     const id = "p_" + rand(8);
-    this.sql.exec(`INSERT INTO photos(id,uid,type,b64,created) VALUES(?,?,?,?,?)`, id, uid, type, b64(buf), Date.now());
+    this.sql.exec(`INSERT INTO photos(id,uid,type,b64,created,private) VALUES(?,?,?,?,?,?)`, id, uid, type, b64(buf), Date.now(), priv ? 1 : 0);
     return { ok: true, id };
   }
   photoGet(id) {
-    const r = this.one(`SELECT type,b64 FROM photos WHERE id=?`, id);
+    const r = this.one(`SELECT type,b64 FROM photos WHERE id=? AND private=0`, id);
     if (!r) return new Response("Not found", { status: 404 });
     return new Response(unb64(r.b64), { headers: { "content-type": r.type, "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" } });
+  }
+
+  privatePhotoGet(uid, id) {
+    const r = this.one(`SELECT uid,type,b64 FROM photos WHERE id=? AND private=1`, id);
+    if (!r || (r.uid !== uid && !this.isAdmin(uid))) return new Response("Not found", { status: 404 });
+    return new Response(unb64(r.b64), { headers: { "content-type": r.type, "cache-control": "private, no-store", "x-content-type-options": "nosniff" } });
   }
 
   // ---------- requests
@@ -269,7 +341,7 @@ export class HubCore {
     if (!AREAS.includes(d.area)) throw bad("bad_area", "Choose your area.");
     const landmark = str(d.landmark, 120); if (!landmark) throw bad("bad_landmark", "Add a landmark so the fundi can find you.");
     const now = Date.now();
-    const r = { id: "r_" + rand(8), cid: uid, cname: me.name, cphone: localFmt(u.phone), car: me.car || "", service: d.service, problem, custom: !!d.custom, area: d.area, landmark, note: longStr(d.note, 300),
+    const r = { id: "r_" + rand(8), cid: uid, cname: me.name, cphone: localFmt(u.phone), car: me.car || "", service: d.service, problem, custom: !!d.custom, area: d.area, landmark, note: longStr(d.note, 300), photos: (Array.isArray(d.photos) ? d.photos : []).filter(id => typeof id === "string" && !!this.one(`SELECT id FROM photos WHERE id=? AND uid=? AND private=0`, id, uid)).slice(0, 3),
       radius: RADII.includes(Number(d.radius)) ? Number(d.radius) : 5, status: "open", code: digits(4), createdAt: now, openedAt: now, updatedAt: now };
     const loc = cleanLoc(d.loc, now); if (loc) { delete loc.at; r.loc = loc; }
     this.saveReq(r); return r.id;
@@ -303,12 +375,13 @@ export class HubCore {
       if (isC) throw nope("You can't accept your own request.");
       if (!me || me.role !== "provider") throw nope("Switch to fundi mode to accept jobs.");
       if (!me.online) throw nope("Go online to accept jobs.");
+      if (!me.verified || me.suspended) throw nope("Only verified fundis can accept jobs.");
       if ((r.released || []).includes(uid)) throw nope("You released this job earlier.");
       if (!((me.services || []).includes(r.service) || ((me.extra || []).length && r.custom))) throw nope("This job isn't one of your services.");
       if (now - (r.openedAt || r.createdAt) > 45 * MIN) throw nope("This request has expired.");
       if (this.activeFor("pid", uid).filter(x => x.status !== "disputed").length >= 2) throw nope("Finish your current jobs first (2 at a time).");
       const u = this.user(uid);
-      patch = { status: "accepted", pid: uid, pname: me.name, pphone: localFmt(u.phone), pmpesa: me.mpesa || localFmt(u.phone), callF: false, callC: false, acceptedAt: now, eta: null };
+      patch = { status: "accepted", pid: uid, pname: me.name, pphone: localFmt(u.phone), pmpesa: me.mpesa || localFmt(u.phone), pplate: me.plate || "", callF: false, callC: false, acceptedAt: now, eta: null };
     } else if (st === "cancelled") {
       if (isC && ["open", "accepted", "enroute"].includes(r.status)) patch = { status: "cancelled", lateCancel: r.status === "enroute" };
       else if (isC && ["arrived", "quoted"].includes(r.status) && !(Number((this.profile(r.pid) || {}).callout) > 0)) patch = { status: "cancelled", noWork: true };
@@ -375,15 +448,16 @@ export class HubCore {
     if (admin) { const o = { ...r }; delete o.code; delete o.codeTries; return o; }
     const o = { id: r.id, cid: r.cid, pid: r.pid || null, pname: r.pname || null, cname: firstName(r.cname), status: r.status, service: r.service, area: r.area, custom: !!r.custom,
       radius: r.radius, createdAt: r.createdAt, openedAt: r.openedAt, updatedAt: r.updatedAt, lateCancel: !!r.lateCancel, unreachable: r.unreachable || 0,
-      released: r.released || [], noPenalty: r.noPenalty || [], rating: r.rating || null, review: r.review || "", reviewedAt: r.reviewedAt || null, recommend: typeof r.recommend === "boolean" ? r.recommend : null };
+      released: r.released || [], noPenalty: r.noPenalty || [], photos: r.status === "open" ? (r.photos || []) : [], rating: r.rating || null, review: r.review || "", reviewedAt: r.reviewedAt || null, cancelReason: r.cancelReason || null, recommend: typeof r.recommend === "boolean" ? r.recommend : null };
     if (r.status === "open") { o.problem = r.problem; o.landmark = r.landmark; o.note = r.note; o.car = r.car; if (r.loc) o.loc = { lat: Math.round(r.loc.lat * 100) / 100, lng: Math.round(r.loc.lng * 100) / 100 }; }
     return o;
   }
   viewProvider(p, uid, admin) {
     const o = { id: p.uid, role: p.role, name: p.name, services: p.services || [], extra: p.extra || [], areas: p.areas || [], callout: p.callout || 0, bio: p.bio || "", years: p.years || "",
-      workshop: p.workshop || "", photos: p.photos || [], avatar: p.avatar || "", verified: !!p.verified, online: !!p.online, createdAt: p.createdAt };
+      workshop: p.workshop || "", hours: p.hours || null, photos: p.photos || [], avatar: p.avatar || "", verified: !!p.verified, online: !!p.online, createdAt: p.createdAt };
     if (p.online && p.loc) o.loc = p.loc;
-    if (admin) o.phone = p.phone;
+    if (p.suspended) o.suspended = true;
+    if (admin) { o.phone = p.phone; o.plate = p.plate || ""; o.idv = p.idv || null; o.reports = this.q(`SELECT id,reason,note,job,created,done FROM reports WHERE pid=? ORDER BY created DESC LIMIT 20`, p.uid); }
     return o;
   }
   payload(uid) {
@@ -391,7 +465,7 @@ export class HubCore {
     const meRaw = this.profile(uid); const me = meRaw ? { ...meRaw, phone: u ? localFmt(u.phone) : "" } : null;
     const providers = this.q(`SELECT p.uid, p.data, u.phone FROM profiles p JOIN users u ON u.id=p.uid WHERE p.role='provider'`).map(x => ({ ...JSON.parse(x.data), uid: x.uid, phone: localFmt(x.phone) })).map(p => this.viewProvider(p, uid, admin));
     const requests = this.q(`SELECT data FROM requests ORDER BY created DESC LIMIT 400`).map(x => this.viewReq(JSON.parse(x.data), uid, admin));
-    return { uid, admin, me, phone: u ? localFmt(u.phone) : "", providers, requests, at: Date.now() };
+    return { uid, admin, me, phone: u ? localFmt(u.phone) : "", providers, requests, ...(admin ? { stats: this.stats() } : {}), at: Date.now() };
   }
   broadcast() {
     for (const ws of this.sockets.list()) {
