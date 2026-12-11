@@ -639,6 +639,9 @@ function back(){
 }
 addEventListener('popstate',()=>back());
 function addExtra(v){const x=String(v||'').replace(/\s+/g,' ').trim().slice(0,30);if(!x){toast('Type the service first');return false}const L=S.form.extra||(S.form.extra=[]);if(L.some(y=>y.toLowerCase()===x.toLowerCase())||SERVICES.some(s=>s.l.toLowerCase()===x.toLowerCase())){toast('Already in your list');return true}if(L.length>=MAX_X){toast('Up to '+MAX_X+' extra services');return false}L.push(x);return true}
+let otpAbort=null;
+function startOtp(){try{if(!('OTPCredential' in window)||!navigator.credentials)return;if(otpAbort)otpAbort.abort();otpAbort=new AbortController();const ac=otpAbort;setTimeout(()=>ac.abort(),5*60000);
+ navigator.credentials.get({otp:{transport:['sms']},signal:ac.signal}).then(o=>{if(!o||!o.code||S.view!=='code')return;S.code=String(o.code).replace(/\D/g,'').slice(0,4);const c=$('#cd');if(c)c.value=S.code;toast('Code filled in from your SMS');const fm=$('#fCode');if(fm&&S.code.length===4)setTimeout(()=>fm.requestSubmit&&fm.requestSubmit(),300)}).catch(()=>{})}catch(e){}}
 function startSetup(role){S.form={role:role||(S.me&&S.me.role)||S.wantRole||'customer',name:S.me?.name||'',car:S.me?.car||'',services:S.me?.services?[...S.me.services]:[],areas:S.me?.areas?[...S.me.areas]:[],extra:S.me?.extra?[...S.me.extra]:[],photos:S.me?.photos?[...S.me.photos]:[],mpesa:S.me?.mpesa||'',callout:S.me?.callout||'',bio:S.me?.bio||'',years:S.me?.years||'',workshop:S.me?.workshop||''};go('setup')}
 async function upd(id,data){try{await db.doc('requests/'+id).update({...data,updatedAt:Date.now()})}catch(e){fail(e)}}
 async function act(a,v){
@@ -751,7 +754,7 @@ $('#lb').addEventListener('click',e=>{if(e.target.id==='lb')e.currentTarget.hidd
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;e.preventDefault();act(b.dataset.a,b.dataset.v)});
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='fq'){S.fq=t.value;const q=t.value.toLowerCase();let n=0;document.querySelectorAll('.fcard').forEach(c=>{const m=!q||c.dataset.q.includes(q);c.style.display=m?'':'none';if(m)n++});const nb=$('#fnone');if(nb)nb.style.display=n?'none':'';return}
  if(t.id==='ph')S.phone=t.value.replace(/[^\d ]/g,'').slice(0,12);
- if(t.id==='cd')S.code=t.value.replace(/\D/g,'').slice(0,4);
+ if(t.id==='cd'){S.code=t.value.replace(/\D/g,'').slice(0,4);if(t.value!==S.code)t.value=S.code;if(S.code.length===4&&!S.pending){const fm=$('#fCode');if(fm)setTimeout(()=>fm.requestSubmit&&fm.requestSubmit(),150)}}
  if(t.dataset.f)S.form[t.dataset.f]=t.value;
  if(t.dataset.s)S.sel[t.dataset.s]=t.value;
  if(t.id==='ar')S.sel.areaTouched=true;
@@ -762,7 +765,7 @@ document.addEventListener('input',e=>{const t=e.target;if(t.id==='fq'){S.fq=t.va
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='wsSel'){if(t.value==='__other'){S.form.wsOther=true;S.form.workshop=''}else{S.form.wsOther=false;S.form.workshop=t.value}render();if(S.form.wsOther){const w=$('#ws');if(w)w.focus()}return}if(t.dataset.up&&t.files&&t.files[0]){const fs=[...t.files],k=t.dataset.up;t.value='';(async()=>{const room=k==='photo'?MAX_PH-(S.me.photos||[]).length:k==='formphoto'?MAX_PH-(S.form.photos||[]).length:1;if((k==='photo'||k==='formphoto')&&fs.length>room)toast('Only '+Math.max(room,0)+' more photo'+(room===1?'':'s')+' allowed. Adding the first '+Math.max(room,0)+'.');for(const f of fs.slice(0,Math.max(room,0)))await upload(f,k)})();return}if(t.dataset.s)S.sel[t.dataset.s]=t.value});
 document.addEventListener('submit',async e=>{e.preventDefault();const id=e.target.id;
  if(id==='fPhone'){const d=S.phone.replace(/\D/g,'').replace(/^254/,'').replace(/^0/,'');if(!/^[17]\d{8}$/.test(d)){toast('Enter a Kenyan mobile number, e.g. 712 345 678');return}S.phone=d.replace(/(\d{3})(\d{3})(\d{3})/,'$1 $2 $3');
-  if(window.GF_LIVE&&!S.uid){if(S.pending)return;S.pending=true;render();try{const j=await GF_LIVE.sendCode('0'+d);S.resendAt=Date.now()+(j.resendIn||60)*1000;S.code='';S.pending=false;go('code');tickResend()}catch(e){S.pending=false;render();toast((e.message||'Could not send the code.')+(e.retryIn?` Try again in ${e.retryIn}s.`:''))}return}
+  if(window.GF_LIVE&&!S.uid){if(S.pending)return;S.pending=true;render();try{const j=await GF_LIVE.sendCode('0'+d);S.resendAt=Date.now()+(j.resendIn||60)*1000;S.code='';S.pending=false;go('code');startOtp();tickResend()}catch(e){S.pending=false;render();toast((e.message||'Could not send the code.')+(e.retryIn?` Try again in ${e.retryIn}s.`:''))}return}
   go('code')}
  if(id==='fCode'){if(S.code.length!==4){toast('Enter the 4-digit code');return}S.signedOut=false;
   if(window.GF_LIVE&&!S.uid){if(S.pending)return;S.pending=true;render();try{const res=await GF_LIVE.verify('0'+S.phone.replace(/\D/g,''),S.code);S.uid=res.uid;S.owner=GF_LIVE.isAdmin();await subscribeAll(Date.now(),null)}catch(e){S.pending=false;S.code='';render();toast((e.message||'Could not check the code.')+(e.triesLeft!=null&&e.reason==='wrong_code'?` ${e.triesLeft} tr${e.triesLeft===1?'y':'ies'} left.`:''));return}S.pending=false;}
@@ -826,7 +829,7 @@ setInterval(()=>{shareLoc(false);if(S.me&&['job','pjob','main'].includes(S.view)
 <style>.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:30;width:min(408px,calc(100% - 32px));background:#0E1116;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 24px rgba(11,26,94,.35);font:600 14px Inter,system-ui,sans-serif}.updbar button{margin-left:auto;border:0;border-radius:14px;background:#F46A25;color:#fff;font:700 14px Inter,system-ui,sans-serif;height:40px;padding:0 16px}</style>
 <script>
 /* Keeps the installed app up to date: checks for a new version when the app is opened or brought back, and every few minutes. */
-(function(){var BUILD="9545b2038dd9",shown=false;
+(function(){var BUILD="8e49df7fca72",shown=false;
 function busy(){var a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
 function apply(){try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()})}catch(e){}location.reload()}
 function offer(){if(shown)return;shown=true;var d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');d.innerHTML='<span>A new version of GariFix is ready.</span><button type="button">Update</button>';d.querySelector('button').onclick=apply;document.body.appendChild(d)}

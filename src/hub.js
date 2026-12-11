@@ -93,7 +93,7 @@ export class HubCore {
 
   // ---------- HTTP entry
   async handle(req) {
-    const url = new URL(req.url); const path = url.pathname; const m = req.method;
+    const url = new URL(req.url); const path = url.pathname; const m = req.method; if (url.hostname && url.hostname !== "localhost") this.otpHost = url.hostname;
     const ip = req.headers.get("cf-connecting-ip") || "local";
     try {
       if (path === "/api/health") return json({ ok: true, sms: this.smsMode() !== "none" });
@@ -169,7 +169,7 @@ export class HubCore {
     const code = fixed || digits(4);
     if (!fixed) {
       if (this.smsMode() === "none") throw new ApiError(503, "sms_off", "SMS sign-in is not switched on yet. Please try again later.");
-      const ok = await this.sendSms(phone, `GariFix code: ${code}. It expires in 10 minutes. Never share this code with anyone.`);
+      const ok = await this.sendSms(phone, `GariFix code: ${code}. It expires in 10 minutes. Never share this code with anyone.\n\n@${this.otpHost || "garifix.garifix.workers.dev"} #${code}`);
       if (!ok) throw new ApiError(502, "sms_failed", "We couldn't send the SMS. Check the number and try again.");
     }
     this.sql.exec(`INSERT INTO otps(phone,ch,exp,tries,sent_at,hour_start,sends) VALUES(?,?,?,?,?,?,?) ON CONFLICT(phone) DO UPDATE SET ch=excluded.ch, exp=excluded.exp, tries=0, sent_at=excluded.sent_at, hour_start=excluded.hour_start, sends=excluded.sends`,
