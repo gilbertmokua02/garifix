@@ -209,13 +209,13 @@ export class HubCore {
     if (has("workshop")) p.workshop = str(d.workshop, 80);
     if (has("years")) p.years = intIn(d.years, 0, 60) ?? "";
     if (has("services")) p.services = [...new Set((Array.isArray(d.services) ? d.services : []).filter(s => SERVICES.includes(s)))];
-    if (has("extra")) { const seen = new Set(); p.extra = (Array.isArray(d.extra) ? d.extra : []).map(x => str(x, 30)).filter(x => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).slice(0, 10); }
+    if (has("extra")) { const seen = new Set(); p.extra = (Array.isArray(d.extra) ? d.extra : []).map(x => str(x, 30)).filter(x => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).slice(0, 15); }
     if (has("areas")) p.areas = [...new Set((Array.isArray(d.areas) ? d.areas : []).filter(a => AREAS.includes(a)))];
     if (has("callout")) p.callout = intIn(d.callout, 0, 5000) ?? 0;
     if (has("mpesa")) { const v = str(d.mpesa, 24); if (v && !/^[0-9 +]{5,16}$/.test(v)) throw bad("bad_mpesa", "Enter an M-Pesa phone number or Till number, digits only."); p.mpesa = v; }
     if (has("online")) p.online = !!d.online;
     if (has("loc")) p.loc = d.loc ? cleanLoc(d.loc, now) : null;
-    if (has("photos")) p.photos = (Array.isArray(d.photos) ? d.photos : []).map(x => x && x.id).filter(id => this.ownedPhoto(uid, id)).slice(0, 12).map(id => ({ id, at: ((old.photos || []).find(o => o.id === id) || {}).at || now }));
+    if (has("photos")) p.photos = (Array.isArray(d.photos) ? d.photos : []).map(x => x && x.id).filter(id => this.ownedPhoto(uid, id)).slice(0, 6).map(id => ({ id, at: ((old.photos || []).find(o => o.id === id) || {}).at || now }));
     if (has("avatar")) p.avatar = this.ownedPhoto(uid, d.avatar) ? d.avatar : "";
     if (!p.name) throw bad("bad_name", "Please enter your name.");
     if (!p.role) p.role = "customer";
@@ -295,7 +295,7 @@ export class HubCore {
         if (d.openedAt !== undefined) patch.openedAt = now;
       } else if (isC && r.status === "paid" && !r.rating && d.rating !== undefined) {
         const rating = intIn(d.rating, 1, 5); if (!rating) throw bad("bad_rating", "Choose 1 to 5 stars.");
-        patch = { rating, review: longStr(d.review, 300), reviewedAt: now };
+        patch = { rating, review: longStr(d.review, 300), reviewedAt: now, recommend: typeof d.recommend === "boolean" ? d.recommend : null };
       } else throw nope();
     } else if (st === "accepted") {
       const me = this.profile(uid);
@@ -375,7 +375,7 @@ export class HubCore {
     if (admin) { const o = { ...r }; delete o.code; delete o.codeTries; return o; }
     const o = { id: r.id, cid: r.cid, pid: r.pid || null, pname: r.pname || null, cname: firstName(r.cname), status: r.status, service: r.service, area: r.area, custom: !!r.custom,
       radius: r.radius, createdAt: r.createdAt, openedAt: r.openedAt, updatedAt: r.updatedAt, lateCancel: !!r.lateCancel, unreachable: r.unreachable || 0,
-      released: r.released || [], noPenalty: r.noPenalty || [], rating: r.rating || null, review: r.review || "", reviewedAt: r.reviewedAt || null };
+      released: r.released || [], noPenalty: r.noPenalty || [], rating: r.rating || null, review: r.review || "", reviewedAt: r.reviewedAt || null, recommend: typeof r.recommend === "boolean" ? r.recommend : null };
     if (r.status === "open") { o.problem = r.problem; o.landmark = r.landmark; o.note = r.note; o.car = r.car; if (r.loc) o.loc = { lat: Math.round(r.loc.lat * 100) / 100, lng: Math.round(r.loc.lng * 100) / 100 }; }
     return o;
   }
