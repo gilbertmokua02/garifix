@@ -332,6 +332,10 @@ function vSetup(){
  <p class="xs mut" style="margin:0 2px">Add several at once with commas: <i>Brakes, Gearbox, Radiator</i>. Or tap a suggestion:</p>
  <div class="chips">${SUGG.filter(x=>!(f.extra||[]).some(y=>y.toLowerCase()===x.toLowerCase())).map(x=>`<button type="button" class="chip" data-a="sugSvc" data-v="${esc(x)}" style="box-shadow:inset 0 0 0 1.5px var(--line)">${ic('plus',14,2.4)} ${esc(x)}</button>`).join('')}</div>`:`<p class="xs mut">You've added ${MAX_X} extra services. Remove one to add another.</p>`}
  <p class="xs mut" style="margin:0 2px">Drivers can find you by these, and you'll also see their "Type my own" requests.</p></div></div>
+ ${isP?`<div><span class="f">Photos of your shop and work <span class="xs mut" style="font-weight:500">(${(f.photos||[]).length}/${MAX_PH}, optional)</span></span>
+ ${(f.photos||[]).length?`<div class="grid3" style="margin-bottom:10px">${f.photos.map((ph,i)=>`<div style="position:relative"><div class="ph"><img src="${blobSrc(ph.id)}" alt="Shop or work photo ${i+1}" loading="lazy"></div><button type="button" class="ib" data-a="delFormPhoto" data-v="${i}" aria-label="Remove photo ${i+1}" style="position:absolute;top:6px;right:6px;width:30px;height:30px;opacity:.92">${ic('x',15,2.4)}</button></div>`).join('')}</div>`:''}
+ ${!assets?`<p class="xs mut">Photo uploads aren't available right now.</p>`:(f.photos||[]).length<MAX_PH?`<div class="row" style="gap:10px">${S.uploading?`<div class="btn ghost" style="flex:1;box-shadow:inset 0 0 0 1.5px var(--line)">Uploading…</div>`:`<label class="btn" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer">${ic('camera',18,2.2)}Take photo<input type="file" accept="image/*" capture="environment" data-up="formphoto" hidden></label><label class="btn ghost" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-shadow:inset 0 0 0 1.5px var(--line)">${ic('image',18,2.2)}Upload<input type="file" accept="image/*" multiple data-up="formphoto" hidden></label>`}</div>
+ <p class="xs mut" style="margin:6px 4px 0">Your garage, tools, and before-and-after repairs. Drivers trust fundis they can see.</p>`:`<p class="xs mut">You've added all ${MAX_PH} photos.</p>`}</div>`:''}
  <div><label class="f" for="bio">About you (shown on your profile)</label><textarea id="bio" class="in" data-f="bio" maxlength="300" placeholder="e.g. Toyota and Nissan specialist, 8 years in Makongeni. Engine, gearbox and diagnostics.">${esc(f.bio||'')}</textarea></div>
  <div class="grid2"><div><label class="f" for="yr">Years of experience</label><input id="yr" class="in" data-f="years" inputmode="numeric" maxlength="2" value="${esc(f.years||'')}" placeholder="e.g. 8"></div><div><label class="f" for="ws">Workshop</label><input id="ws" class="in" data-f="workshop" maxlength="80" value="${esc(f.workshop||'')}" placeholder="e.g. Makongeni stage"></div></div>
  <div><label class="f" for="mp">M-Pesa number or Till for payments</label><input id="mp" class="in" data-f="mpesa" inputmode="numeric" maxlength="16" value="${esc(f.mpesa||'')}" placeholder="e.g. 0722 111 222 or Till 123456"><p class="xs mut" style="margin:6px 4px 0">Clients pay you directly after the job. Only shown to clients on your jobs. Leave empty to use your phone number.</p></div>
@@ -629,7 +633,7 @@ function back(){
 }
 addEventListener('popstate',()=>back());
 function addExtra(v){const x=String(v||'').replace(/\s+/g,' ').trim().slice(0,30);if(!x){toast('Type the service first');return false}const L=S.form.extra||(S.form.extra=[]);if(L.some(y=>y.toLowerCase()===x.toLowerCase())||SERVICES.some(s=>s.l.toLowerCase()===x.toLowerCase())){toast('Already in your list');return true}if(L.length>=MAX_X){toast('Up to '+MAX_X+' extra services');return false}L.push(x);return true}
-function startSetup(role){S.form={role:role||(S.me&&S.me.role)||S.wantRole||'customer',name:S.me?.name||'',car:S.me?.car||'',services:S.me?.services?[...S.me.services]:[],areas:S.me?.areas?[...S.me.areas]:[],extra:S.me?.extra?[...S.me.extra]:[],mpesa:S.me?.mpesa||'',callout:S.me?.callout||'',bio:S.me?.bio||'',years:S.me?.years||'',workshop:S.me?.workshop||''};go('setup')}
+function startSetup(role){S.form={role:role||(S.me&&S.me.role)||S.wantRole||'customer',name:S.me?.name||'',car:S.me?.car||'',services:S.me?.services?[...S.me.services]:[],areas:S.me?.areas?[...S.me.areas]:[],extra:S.me?.extra?[...S.me.extra]:[],photos:S.me?.photos?[...S.me.photos]:[],mpesa:S.me?.mpesa||'',callout:S.me?.callout||'',bio:S.me?.bio||'',years:S.me?.years||'',workshop:S.me?.workshop||''};go('setup')}
 async function upd(id,data){try{await db.doc('requests/'+id).update({...data,updatedAt:Date.now()})}catch(e){fail(e)}}
 async function act(a,v){
  const r=S.reqs.find(x=>x.id===S.jobId);
@@ -650,6 +654,7 @@ async function act(a,v){
  case 'role':S.form.role=v;render();break;
  case 'otherSvc':S.addSvc=true;render();{const t=$('#xs');if(t)t.focus()}break;
  case 'addSvc':{const t=$('#xs');if(!t)break;const parts=t.value.split(',').map(x=>x.trim()).filter(Boolean);if(!parts.length){toast('Type the service first');break}let n=0;for(const x of parts){const b=(S.form.extra||[]).length;if(!addExtra(x))break;if((S.form.extra||[]).length>b)n++}if(n)toast(n===1?'Service added':n+' services added');render();{const u=$('#xs');if(u)u.focus()}break}
+ case 'delFormPhoto':S.form.photos.splice(+v,1);render();break;
  case 'sugSvc':if(addExtra(v)){toast(v+' added');render()}break;
  case 'delSvc':S.form.extra.splice(+v,1);render();break;
  case 'tg':{const[k,val]=v.split('|');const L=S.form[k]||(S.form[k]=[]);const i=L.indexOf(val);i<0?L.push(val):L.splice(i,1);render();break}
@@ -714,12 +719,14 @@ async function shrink(file){try{const bm=await createImageBitmap(file);const m=w
 async function upload(file,kind){
  if(!assets){toast('Photo uploads are not available for your access level');return}
  if(!/^image\//.test(file.type)){toast('Please choose a photo');return}
+ if(kind==='formphoto'&&(S.form.photos||[]).length>=MAX_PH){toast('You can add up to '+MAX_PH+' photos');return}
  if(kind==='photo'&&(S.me.photos||[]).length>=MAX_PH){toast('You can show up to '+MAX_PH+' photos');return}
  S.uploading=true;render();
  try{const b=await shrink(file);if(b.size>8*1048576){throw{message:'too big'}}const a=await assets.upload(b);
-  if(kind==='avatar'){const old=S.me.avatar;await db.doc('profiles/'+S.uid).update({avatar:a.id});if(old)assets.delete(old).catch(()=>{})}
+  if(kind==='formphoto'){(S.form.photos||(S.form.photos=[])).push({id:a.id,at:Date.now()});toast('Photo added. It will show on your profile after you save.')}
+  else if(kind==='avatar'){const old=S.me.avatar;await db.doc('profiles/'+S.uid).update({avatar:a.id});if(old)assets.delete(old).catch(()=>{})}
   else await db.doc('profiles/'+S.uid).update({photos:[...(S.me.photos||[]),{id:a.id,at:Date.now()}]});
-  toast(kind==='avatar'?'Profile photo updated':'Photo added to your profile');
+  if(kind!=='formphoto')toast(kind==='avatar'?'Profile photo updated':'Photo added to your profile');
  }catch(e){toast(e&&e.code==='quota_exceeded'?'Photo storage is full.':'Could not upload that photo. Try a smaller one.')}
  S.uploading=false;render();
 }
@@ -746,7 +753,7 @@ document.addEventListener('input',e=>{const t=e.target;if(t.id==='fq'){S.fq=t.va
  if(t.id==='rv')S.rv=t.value;
  if(t.dataset.q){const[i,k]=t.dataset.q.split('|');S.q[+i][k]=k==='a'?t.value.replace(/\D/g,''):t.value;if(k==='a'){t.value=S.q[+i].a;const q=$('#qtot');if(q)q.textContent=fmt(S.q.reduce((a,x)=>a+(+x.a||0),0))}}
 });
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset.up&&t.files&&t.files[0]){const fs=[...t.files],k=t.dataset.up;t.value='';(async()=>{const room=k==='photo'?MAX_PH-(S.me.photos||[]).length:1;if(k==='photo'&&fs.length>room)toast('Only '+Math.max(room,0)+' more photo'+(room===1?'':'s')+' allowed. Adding the first '+Math.max(room,0)+'.');for(const f of fs.slice(0,Math.max(room,0)))await upload(f,k)})();return}if(t.dataset.s)S.sel[t.dataset.s]=t.value});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.up&&t.files&&t.files[0]){const fs=[...t.files],k=t.dataset.up;t.value='';(async()=>{const room=k==='photo'?MAX_PH-(S.me.photos||[]).length:k==='formphoto'?MAX_PH-(S.form.photos||[]).length:1;if((k==='photo'||k==='formphoto')&&fs.length>room)toast('Only '+Math.max(room,0)+' more photo'+(room===1?'':'s')+' allowed. Adding the first '+Math.max(room,0)+'.');for(const f of fs.slice(0,Math.max(room,0)))await upload(f,k)})();return}if(t.dataset.s)S.sel[t.dataset.s]=t.value});
 document.addEventListener('submit',async e=>{e.preventDefault();const id=e.target.id;
  if(id==='fPhone'){const d=S.phone.replace(/\D/g,'').replace(/^254/,'').replace(/^0/,'');if(!/^[17]\d{8}$/.test(d)){toast('Enter a Kenyan mobile number, e.g. 712 345 678');return}S.phone=d.replace(/(\d{3})(\d{3})(\d{3})/,'$1 $2 $3');
   if(window.GF_LIVE&&!S.uid){if(S.pending)return;S.pending=true;render();try{const j=await GF_LIVE.sendCode('0'+d);S.resendAt=Date.now()+(j.resendIn||60)*1000;S.code='';S.pending=false;go('code');tickResend()}catch(e){S.pending=false;render();toast((e.message||'Could not send the code.')+(e.retryIn?` Try again in ${e.retryIn}s.`:''))}return}
@@ -757,7 +764,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const id=e.targe
  if(id==='fSetup'){const f=S.form;if(!String(f.name||'').trim()){toast('Please enter your name');return}
   {const t=$('#xs');if(t&&t.value.trim())addExtra(t.value)}
   if(f.role==='provider'&&(!((f.services||[]).length||(f.extra||[]).length)||!(f.areas||[]).length)){toast('Choose or type at least one service, and one area');return}
-  const data={role:f.role,name:f.name.trim().slice(0,60),phone:S.me?.phone||S.phone,car:(f.car||'').slice(0,60),services:f.role==='provider'?f.services:[],areas:f.role==='provider'?f.areas:[],extra:f.role==='provider'?(f.extra||[]).slice(0,MAX_X):[],mpesa:f.role==='provider'?String(f.mpesa||'').replace(/[^0-9 ]/g,'').trim().slice(0,16):'',callout:f.role==='provider'?Math.min(5000,+String(f.callout||'').replace(/\D/g,'')||0):0,bio:f.role==='provider'?String(f.bio||'').trim().slice(0,300):'',years:f.role==='provider'?Math.min(60,+String(f.years||'').replace(/\D/g,'')||0)||'':'',workshop:f.role==='provider'?String(f.workshop||'').trim().slice(0,80):'',photos:S.me?.photos||[],avatar:S.me?.avatar||'',online:S.me?.online||false,verified:S.me?.verified||false,createdAt:S.me?.createdAt||Date.now()};
+  const data={role:f.role,name:f.name.trim().slice(0,60),phone:S.me?.phone||S.phone,car:(f.car||'').slice(0,60),services:f.role==='provider'?f.services:[],areas:f.role==='provider'?f.areas:[],extra:f.role==='provider'?(f.extra||[]).slice(0,MAX_X):[],mpesa:f.role==='provider'?String(f.mpesa||'').replace(/[^0-9 ]/g,'').trim().slice(0,16):'',callout:f.role==='provider'?Math.min(5000,+String(f.callout||'').replace(/\D/g,'')||0):0,bio:f.role==='provider'?String(f.bio||'').trim().slice(0,300):'',years:f.role==='provider'?Math.min(60,+String(f.years||'').replace(/\D/g,'')||0)||'':'',workshop:f.role==='provider'?String(f.workshop||'').trim().slice(0,80):'',photos:f.role==='provider'?(f.photos||[]).slice(0,MAX_PH):(S.me?.photos||[]),avatar:S.me?.avatar||'',online:S.me?.online||false,verified:S.me?.verified||false,createdAt:S.me?.createdAt||Date.now()};
   S.pending=true;render();try{await db.doc('profiles/'+S.uid).set(data);S.pending=false;S.view='main';S.tab=f.role==='provider'?'jobs':'home';render();toast(S.me?'Saved':'Welcome to GariFix!')}catch(err){S.pending=false;fail(err)}}
  if(id==='fReq'){const s=S.sel;const prob=s.problem===OTHER?String(s.custom||'').trim().slice(0,80):s.problem;if(!prob){toast('Type the problem in a few words');return}if(!s.area){toast('Choose your area');return}if(!s.landmark.trim()){toast('Add a landmark so the fundi can find you');return}
   S.pending=true;render();try{const ref=await db.collection('requests').add({cid:S.uid,cname:S.me.name,cphone:S.me.phone,car:S.me.car||'',service:s.service,problem:prob,custom:s.problem===OTHER,...(GEO.ok&&S.myLoc&&s.useGps!==false&&Date.now()-S.myLoc.at<180000?{loc:{lat:+S.myLoc.lat.toFixed(5),lng:+S.myLoc.lng.toFixed(5),acc:S.myLoc.acc||0}}:{}),radius:s.radius||5,area:s.area,landmark:s.landmark.trim().slice(0,120),note:s.note.trim().slice(0,300),status:'open',code:String(1000+Math.floor(Math.random()*9000)),createdAt:Date.now(),openedAt:Date.now(),updatedAt:Date.now()});S.pending=false;S.jobId=ref.id;go('job')}catch(err){S.pending=false;fail(err)}}
@@ -813,7 +820,7 @@ setInterval(()=>{shareLoc(false);if(S.me&&['job','pjob','main'].includes(S.view)
 <style>.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:30;width:min(408px,calc(100% - 32px));background:#0E1116;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 24px rgba(11,26,94,.35);font:600 14px Inter,system-ui,sans-serif}.updbar button{margin-left:auto;border:0;border-radius:14px;background:#F46A25;color:#fff;font:700 14px Inter,system-ui,sans-serif;height:40px;padding:0 16px}</style>
 <script>
 /* Keeps the installed app up to date: checks for a new version when the app is opened or brought back, and every few minutes. */
-(function(){var BUILD="04d3859d3273",shown=false;
+(function(){var BUILD="02f3d7057aaa",shown=false;
 function busy(){var a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
 function apply(){try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()})}catch(e){}location.reload()}
 function offer(){if(shown)return;shown=true;var d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');d.innerHTML='<span>A new version of GariFix is ready.</span><button type="button">Update</button>';d.querySelector('button').onclick=apply;document.body.appendChild(d)}
