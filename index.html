@@ -310,10 +310,16 @@ function vRole(){const t=(k,ttl,sub,i,pts)=>`<button class="card col" data-a="pi
  return `${head('How will you use GariFix?','toOnboard')}<p class="mut" style="margin:10px 0 20px">Choose one. You can switch any time in Account.</p>
  <div class="col">${t('customer','I need car help','Log in as a client (driver or car owner)','route','Request mechanics, towing, tyres and more · Pay after the job')}
  ${t('provider','I offer car services','Log in as a fundi or garage','wrench','Get jobs near you · Build your profile and reviews')}</div>`}
-function vPhone(){return `${head('Your phone number','toRole')}<div class="chips" role="group" aria-label="Log in as" style="margin:12px 0 6px;background:var(--card);padding:4px;border-radius:24px;display:grid;grid-template-columns:1fr 1fr">${[['customer','Client'],['provider','Fundi']].map(([k,l])=>`<button class="chip" data-a="setRole" data-v="${k}" aria-pressed="${(S.wantRole||'customer')===k}" style="justify-content:center">${l}</button>`).join('')}</div>
+const PH_KEY='garifix-recent-phones';
+function savedPhones(){try{const L=JSON.parse(localStorage.getItem(PH_KEY)||'[]');return Array.isArray(L)?L.filter(x=>/^[17]\d{8}$/.test(x)).slice(0,3):[]}catch(e){return[]}}
+function rememberPhone(p){const d=String(p||'').replace(/\D/g,'').replace(/^0/,'');if(!/^[17]\d{8}$/.test(d))return;try{localStorage.setItem(PH_KEY,JSON.stringify([d,...savedPhones().filter(x=>x!==d)].slice(0,3)))}catch(e){}}
+function forgetPhone(d){try{localStorage.setItem(PH_KEY,JSON.stringify(savedPhones().filter(x=>x!==d)))}catch(e){}}
+const fmtPh=d=>d.replace(/^(\d{3})(\d{3})(\d{3})$/,'$1 $2 $3');
+function vPhone(){const saved=savedPhones();if(!S.phone&&saved[0]&&!S.phTouched)S.phone=fmtPh(saved[0]);return `${head('Your phone number','toRole')}<div class="chips" role="group" aria-label="Log in as" style="margin:12px 0 6px;background:var(--card);padding:4px;border-radius:24px;display:grid;grid-template-columns:1fr 1fr">${[['customer','Client'],['provider','Fundi']].map(([k,l])=>`<button class="chip" data-a="setRole" data-v="${k}" aria-pressed="${(S.wantRole||'customer')===k}" style="justify-content:center">${l}</button>`).join('')}</div>
  <p class="mut" style="margin:10px 0 22px">Logging in as a <b style="color:var(--ink)">${S.wantRole==='provider'?'fundi':'client'}</b>. We'll send you a code by SMS. No password needed.</p>
  <form id="fPhone" class="col"><label class="f" for="ph">Phone number</label>
  <div class="row in" style="padding:0 16px;gap:10px"><span style="font-weight:600">+254</span><span style="width:1px;height:26px;background:var(--line)"></span><input id="ph" inputmode="numeric" autocomplete="tel-national" placeholder="712 345 678" value="${esc(S.phone)}" style="border:0;outline:0;background:none;font-size:17px;width:100%;height:100%"></div>
+ ${saved.length?`<div class="col" style="gap:6px"><span class="xs mut" style="font-weight:600">NUMBERS USED ON THIS PHONE</span><div class="chips">${saved.map(d=>`<span class="chip" style="padding:0;gap:0;${S.phone.replace(/\D/g,'')===d?'background:var(--tint);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue)':'box-shadow:inset 0 0 0 1.5px var(--line)'}"><button type="button" data-a="usePh" data-v="${d}" style="background:none;border:0;color:inherit;font:inherit;padding:8px 6px 8px 14px;cursor:pointer">+254 ${fmtPh(d)}</button><button type="button" data-a="forgetPh" data-v="${d}" aria-label="Forget +254 ${fmtPh(d)}" style="background:none;border:0;color:var(--mut);padding:8px 12px 8px 4px;cursor:pointer">${ic('x',14,2.4)}</button></span>`).join('')}</div></div>`:''}
  <div class="row xs mut" style="gap:8px">${ic('shield',16)}Your number is only shared with the fundi or client on your job.</div>
  <button class="btn" style="margin-top:14px" type="submit" ${S.pending?'disabled':''}>${S.pending?'Sending code…':'Send code'}</button></form>
  ${window.GF_LIVE?'':'<p class="demo" style="margin-top:16px">Prototype: no SMS is sent yet.</p>'}`}
@@ -656,6 +662,8 @@ async function act(a,v){
  case 'setRole':S.wantRole=v;render();break;
  case 'toPhoneProv':S.wantRole='provider';if(S.me&&!S.signedOut){act('switchTo','provider');break}go('phone');break;
  case 'toCode':go('code');break;
+ case 'usePh':S.phone=fmtPh(v);S.phTouched=true;render();break;
+ case 'forgetPh':forgetPhone(v);if(S.phone.replace(/\D/g,'')===v)S.phone='';S.phTouched=true;render();toast('Number removed from this phone');break;
  case 'toMain':S.view='main';if(!S.tab)S.tab=S.me.role==='provider'?'jobs':'home';render();scrollTo(0,0);break;
  case 'tab':S.tab=v;go('main');break;
  case 'fsort':S.fsort=v;render();break;
@@ -720,7 +728,7 @@ async function act(a,v){
  case 'demoReset':if(window.GF_DEMO){if(S.cc!=='reset'){S.cc='reset';toast('Tap Reset again to delete all demo data');break}GF_DEMO.reset()}break;
  case 'edit':startSetup();break;
  case 'switch':case 'switchTo':{const to=a==='switchTo'?v:(S.me.role==='provider'?'customer':'provider');if(to==='provider'&&!(S.me.services||[]).length){startSetup('provider')}else{try{await db.doc('profiles/'+S.uid).update({role:to,online:false});S.tab=to==='provider'?'jobs':'home';S.view='main';render();toast(to==='provider'?'Logged in as a fundi':'Logged in as a client')}catch(e){fail(e)}}break}
- case 'signout':if(window.GF_LIVE){await GF_LIVE.logout();location.reload();break}S.signedOut=true;S.phone='';S.code='';S.slide=0;go('onboard');break;
+ case 'signout':if(window.GF_LIVE){await GF_LIVE.logout();location.reload();break}S.signedOut=true;S.phone='';S.phTouched=false;S.code='';S.slide=0;go('onboard');break;
  case 'verify':{const p=prov(v);if(p)try{await db.doc('profiles/'+v).update({verified:!p.verified})}catch(e){fail(e)}break}
  }
 }
@@ -753,6 +761,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='xs'){
 $('#lb').addEventListener('click',e=>{if(e.target.id==='lb')e.currentTarget.hidden=true});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;e.preventDefault();act(b.dataset.a,b.dataset.v)});
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='fq'){S.fq=t.value;const q=t.value.toLowerCase();let n=0;document.querySelectorAll('.fcard').forEach(c=>{const m=!q||c.dataset.q.includes(q);c.style.display=m?'':'none';if(m)n++});const nb=$('#fnone');if(nb)nb.style.display=n?'none':'';return}
+ if(t.id==='ph')S.phTouched=true;
  if(t.id==='ph')S.phone=t.value.replace(/[^\d ]/g,'').slice(0,12);
  if(t.id==='cd'){S.code=t.value.replace(/\D/g,'').slice(0,4);if(t.value!==S.code)t.value=S.code;if(S.code.length===4&&!S.pending){const fm=$('#fCode');if(fm)setTimeout(()=>fm.requestSubmit&&fm.requestSubmit(),150)}}
  if(t.dataset.f)S.form[t.dataset.f]=t.value;
@@ -769,6 +778,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const id=e.targe
   go('code')}
  if(id==='fCode'){if(S.code.length!==4){toast('Enter the 4-digit code');return}S.signedOut=false;
   if(window.GF_LIVE&&!S.uid){if(S.pending)return;S.pending=true;render();try{const res=await GF_LIVE.verify('0'+S.phone.replace(/\D/g,''),S.code);S.uid=res.uid;S.owner=GF_LIVE.isAdmin();await subscribeAll(Date.now(),null)}catch(e){S.pending=false;S.code='';render();toast((e.message||'Could not check the code.')+(e.triesLeft!=null&&e.reason==='wrong_code'?` ${e.triesLeft} tr${e.triesLeft===1?'y':'ies'} left.`:''));return}S.pending=false;}
+  rememberPhone(S.phone);
   if(S.me){if(S.me.phone!==S.phone){try{await db.doc('profiles/'+S.uid).update({phone:S.phone})}catch(e){}}const want=S.wantRole||S.me.role;if(want!==S.me.role){await act('switchTo',want)}else{S.view='main';S.tab=S.me.role==='provider'?'jobs':'home';render()}}else startSetup(S.wantRole||'customer')}
  if(id==='fSetup'){const f=S.form;if(!String(f.name||'').trim()){toast('Please enter your name');return}
   {const t=$('#xs');if(t&&t.value.trim())addExtra(t.value)}
@@ -829,7 +839,7 @@ setInterval(()=>{shareLoc(false);if(S.me&&['job','pjob','main'].includes(S.view)
 <style>.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:30;width:min(408px,calc(100% - 32px));background:#0E1116;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 24px rgba(11,26,94,.35);font:600 14px Inter,system-ui,sans-serif}.updbar button{margin-left:auto;border:0;border-radius:14px;background:#F46A25;color:#fff;font:700 14px Inter,system-ui,sans-serif;height:40px;padding:0 16px}</style>
 <script>
 /* Keeps the installed app up to date: checks for a new version when the app is opened or brought back, and every few minutes. */
-(function(){var BUILD="8e49df7fca72",shown=false;
+(function(){var BUILD="ad9de83bee82",shown=false;
 function busy(){var a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
 function apply(){try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()})}catch(e){}location.reload()}
 function offer(){if(shown)return;shown=true;var d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');d.innerHTML='<span>A new version of GariFix is ready.</span><button type="button">Update</button>';d.querySelector('button').onclick=apply;document.body.appendChild(d)}
