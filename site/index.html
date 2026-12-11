@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GariFix · Car help, minutes away · Thika, Kenya</title>
+<meta name="description" content="GariFix connects drivers in Thika with verified fundis nearby. The fundi calls before travelling, you track them live, approve the price first and pay by M-Pesa or cash after the job.">
+<meta property="og:title" content="GariFix · Car help, minutes away">
+<meta property="og:description" content="Verified fundis near you in Thika. Price first, pay after the job.">
+<meta property="og:image" content="/site/img/handshake.webp">
+<meta name="theme-color" content="#2340D0">
+<link rel="icon" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#2340D0;--blue2:#4E66F0;--or:#F46A25;--ink:#0E1116;--mut:#5F6672;--mist:#F4F6FB;--line:#E6E8EE}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:#fff;-webkit-font-smoothing:antialiased;line-height:1.55}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+h1,h2,h3{letter-spacing:-.035em;line-height:1.05}
+h2{font-size:clamp(32px,4.4vw,52px);font-weight:800}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font:700 13px Inter;letter-spacing:.14em;text-transform:uppercase;color:var(--or)}
+.lead{font-size:18px;color:var(--mut);max-width:560px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:56px;padding:0 26px;border-radius:16px;font:700 16px Inter;transition:transform .15s,box-shadow .15s;cursor:pointer;border:0}
+.btn:hover{transform:translateY(-2px)}
+.btn-or{background:var(--or);color:#fff;box-shadow:0 14px 30px -12px rgba(244,106,37,.7)}
+.btn-blue{background:var(--blue);color:#fff;box-shadow:0 14px 30px -12px rgba(35,64,208,.6)}
+.btn-ghost{background:rgba(255,255,255,.12);color:#fff;border:1.5px solid rgba(255,255,255,.35)}
+.btn-line{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+section{padding:110px 0}
+.center{text-align:center}.center .lead{margin:16px auto 0}
+
+/* nav */
+nav{position:fixed;inset:0 0 auto;z-index:50;transition:background .25s,box-shadow .25s}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:76px}
+nav .links{display:flex;gap:30px;font:600 15px Inter;color:#fff}
+nav .links a{opacity:.85}nav .links a:hover{opacity:1}
+nav .logo svg{width:132px;height:45px;color:#fff;transition:color .25s}
+nav.solid{background:rgba(255,255,255,.92);backdrop-filter:blur(14px);box-shadow:0 1px 0 var(--line)}
+nav.solid .links{color:var(--ink)}nav.solid .logo svg{color:var(--blue)}
+nav .btn{height:44px;padding:0 18px;font-size:14px;border-radius:12px}
+.burger{display:none;background:none;border:0;color:#fff;font-size:28px}
+nav.solid .burger{color:var(--ink)}
+
+/* phone frame */
+.phone{width:var(--w,260px);aspect-ratio:414/900;border-radius:calc(var(--w,260px)*.15);background:linear-gradient(145deg,#2b2f38,#0b0d11);padding:calc(var(--w,260px)*.032);box-shadow:0 40px 80px -30px rgba(10,20,60,.55),inset 0 0 0 1.5px rgba(255,255,255,.12);position:relative;flex:none}
+.phone img{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:calc(var(--w,260px)*.12)}
+.phone:after{content:"";position:absolute;top:calc(var(--w,260px)*.06);left:50%;width:calc(var(--w,260px)*.07);height:calc(var(--w,260px)*.07);transform:translateX(-50%);border-radius:50%;background:#05060a}
+
+/* hero */
+.hero{position:relative;min-height:760px;padding:150px 0 100px;color:#fff;overflow:hidden;background:var(--blue)}
+.hero .bg{position:absolute;inset:0;background:url(img/driver.webp) center 72%/cover;filter:grayscale(1);opacity:.45;mix-blend-mode:luminosity}
+.hero .tint{position:absolute;inset:0;background:linear-gradient(115deg,rgba(23,40,160,.97) 0%,rgba(35,64,208,.86) 45%,rgba(78,102,240,.55) 100%)}
+.hero .wrap{position:relative;display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:40px}
+.hero h1{font-size:clamp(44px,6.4vw,82px);font-weight:800}
+.hero h1 span{color:var(--or)}
+.hero p{font-size:19px;color:#DCE3FF;margin-top:22px;max-width:520px}
+.hero .ctas{display:flex;gap:14px;margin-top:34px;flex-wrap:wrap}
+.hero .note{margin-top:18px;font-size:14px;color:#BFC9FF}
+.hero .phones{position:relative;height:560px}
+.hero .phones .p1{position:absolute;left:8%;top:30px;--w:250px;transform:rotate(-8deg)}
+.hero .phones .p2{position:absolute;left:44%;top:0;--w:270px;transform:rotate(6deg)}
+.badge{position:absolute;background:#fff;color:var(--ink);border-radius:18px;padding:14px 18px;font:700 15px Inter;box-shadow:0 24px 50px -20px rgba(0,0,0,.45);display:flex;align-items:center;gap:10px;z-index:3}
+.badge i{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-style:normal;color:#fff}
+.hero .trust{display:flex;gap:26px;margin-top:40px;font:600 14px Inter;color:#DCE3FF;flex-wrap:wrap}
+.hero .trust b{display:block;font:800 26px Inter;color:#fff;letter-spacing:-.02em}
+
+/* features orbit */
+.orbit{background:var(--mist)}
+.orbit .wrap{display:grid;grid-template-columns:1fr 1.1fr;gap:60px;align-items:center}
+.orbit .hl{margin-top:28px;background:linear-gradient(135deg,#E9EDFC,#fff);border:1px solid #DCE2FA;border-radius:22px;padding:26px;max-width:460px}
+.ico{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#fff;flex:none}
+.ico svg{width:22px;height:22px}
+.stage{position:relative;height:520px}
+.stage .phone{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);--w:210px}
+.fc{position:absolute;width:210px;background:#fff;border-radius:20px;padding:20px;box-shadow:0 24px 50px -28px rgba(10,20,60,.35);border:1px solid var(--line)}
+.fc h4{font-size:16px;margin-top:14px;letter-spacing:-.01em}.fc p{font-size:13px;color:var(--mut);margin-top:4px;line-height:1.45}
+.fc.hot{border:2px solid var(--or)}
+
+/* why */
+.why .wrap{display:grid;grid-template-columns:.9fr 1.1fr;gap:60px;align-items:center}
+.why .list{display:grid;gap:16px}
+.why .item{display:flex;gap:18px;padding:22px;border-radius:20px;border:1px solid var(--line);background:#fff;box-shadow:0 14px 30px -26px rgba(10,20,60,.4);transition:border-color .2s,transform .2s}
+.why .item:hover{border-color:var(--blue);transform:translateX(4px)}
+.why .item h3{font-size:19px}.why .item p{color:var(--mut);font-size:15px;margin-top:4px}
+.why .shot{display:flex;justify-content:center;position:relative}
+.why .shot:before{content:"";position:absolute;width:380px;height:380px;border-radius:50%;background:radial-gradient(circle,rgba(35,64,208,.16),transparent 70%);top:50%;left:50%;transform:translate(-50%,-50%)}
+
+/* how */
+.how{background:linear-gradient(120deg,#1A2FB0,var(--blue) 45%,#5B73F5);color:#fff;position:relative;overflow:hidden}
+.how:after{content:"";position:absolute;right:-180px;bottom:-260px;width:620px;height:620px;border-radius:50%;border:70px solid rgba(244,106,37,.9)}
+.how .lead{color:#DCE3FF}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:60px;position:relative;z-index:1}
+.step{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:26px;padding:30px;backdrop-filter:blur(6px)}
+.step .n{font:800 15px Inter;color:var(--or);letter-spacing:.1em}
+.step h3{font-size:24px;margin-top:14px}.step p{color:#DCE3FF;font-size:15px;margin-top:8px}
+.step .phone{--w:170px;margin:26px auto 0}
+
+/* pay */
+.pay .wrap{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center}
+.pay .stack{position:relative;height:540px}
+.pay .stack .a{position:absolute;left:4%;top:40px;--w:240px;transform:rotate(-6deg)}
+.pay .stack .b{position:absolute;left:44%;top:0;--w:260px;transform:rotate(4deg)}
+.zero{font:800 120px/1 Inter;letter-spacing:-.07em;color:var(--blue)}
+.ticks{margin-top:26px;display:grid;gap:12px}
+.ticks div{display:flex;gap:12px;align-items:flex-start;font-size:16px}
+.ticks span{width:26px;height:26px;border-radius:50%;background:#E3F5EA;color:#127A3E;display:flex;align-items:center;justify-content:center;font:800 13px Inter;flex:none;margin-top:1px}
+
+/* fundi */
+.fundi{padding:0;background:var(--ink);color:#fff}
+.fundi .grid{display:grid;grid-template-columns:1fr 1fr;min-height:640px}
+.fundi .photo{background:url(img/handshake.webp) 30% 75%/cover}
+.fundi .txt{padding:90px 70px;display:flex;flex-direction:column;justify-content:center}
+.fundi .lead{color:#A9B0BD}
+.perks{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:30px 0 34px}
+.perks div{background:#181B22;border:1px solid #262A33;border-radius:18px;padding:18px;font:600 15px Inter}
+.perks b{display:block;color:var(--or);font:800 13px Inter;letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px}
+
+/* about */
+.about .wrap{display:grid;grid-template-columns:1fr 1fr;gap:70px}
+.about h3{font-size:22px;margin:30px 0 8px}.about p{color:var(--mut)}
+.vals{display:grid;gap:22px;margin-top:10px}
+.val{display:flex;gap:16px}.val h4{font-size:17px}.val p{font-size:15px}
+
+/* faq */
+.faq{background:var(--mist)}
+.faq .list{max-width:780px;margin:50px auto 0;display:grid;gap:12px}
+details{background:#fff;border:1px solid var(--line);border-radius:18px;padding:0 24px}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:22px 0;font:700 17px Inter;letter-spacing:-.01em}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";font:500 26px Inter;color:var(--blue);transition:transform .2s}
+details[open] summary:after{transform:rotate(45deg)}
+details p{color:var(--mut);padding-bottom:22px;font-size:15.5px}
+
+/* cta */
+.cta{position:relative;color:#fff;overflow:hidden;padding:120px 0;background:var(--ink)}
+.cta .bg{position:absolute;inset:0;background:url(img/handshake.webp) center 60%/cover;opacity:.32}
+.cta .tint{position:absolute;inset:0;background:linear-gradient(90deg,rgba(14,17,22,.95),rgba(35,64,208,.75))}
+.cta .wrap{position:relative;display:flex;justify-content:space-between;align-items:center;gap:40px;flex-wrap:wrap}
+.cta h2{max-width:640px}.cta h2 span{color:var(--or)}
+.cta p{color:#C9CFDA;margin-top:14px;font-size:18px}
+
+/* contact */
+.contact .wrap{display:grid;grid-template-columns:1fr 1.1fr;gap:60px}
+.cinfo{display:grid;gap:18px;margin-top:30px}
+.cinfo a,.cinfo div{display:flex;gap:16px;align-items:center;font:600 16px Inter}
+form{display:grid;gap:14px}
+input,textarea,select{width:100%;font:500 15px Inter;padding:16px 18px;border-radius:14px;border:1.5px solid var(--line);background:#fff;color:var(--ink);outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--blue)}
+textarea{min-height:130px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.small{font-size:13px;color:var(--mut)}
+
+footer{background:var(--ink);color:#A9B0BD;padding:60px 0 40px;font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:30px;flex-wrap:wrap;align-items:flex-start}
+footer svg{width:130px;height:44px;color:#fff}
+footer .cols{display:flex;gap:60px}footer h5{color:#fff;font-size:14px;margin-bottom:12px}
+footer .cols a{display:block;margin-top:8px}footer .cols a:hover{color:#fff}
+footer .copy{border-top:1px solid #262A33;margin-top:40px;padding-top:24px;width:100%;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+
+
+/* story photos */
+.story{padding:90px 0 20px}
+.story .grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:44px}
+.ph{position:relative;border-radius:30px;overflow:hidden;min-height:620px;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:34px;box-shadow:0 40px 80px -40px rgba(10,20,60,.5)}
+.ph .im{position:absolute;inset:0;background-size:cover;transition:transform .8s ease}
+.ph:hover .im{transform:scale(1.04)}
+.ph:before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(14,17,22,0) 40%,rgba(14,17,22,.88) 100%)}
+.ph>*:not(.im){position:relative;z-index:2}
+.ph .tag{display:inline-flex;align-self:flex-start;background:var(--or);font:700 13px Inter;letter-spacing:.08em;text-transform:uppercase;padding:8px 14px;border-radius:10px}
+.ph h3{font-size:34px;margin-top:14px}.ph p{color:#D5DAE3;margin-top:6px;max-width:420px}
+.ph .badge{position:absolute;z-index:3}
+@media (max-width:900px){.story .grid{grid-template-columns:1fr}.ph{min-height:520px}}
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s ease}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
+
+@media (max-width:900px){
+ section{padding:80px 0}
+ nav .links,nav .navbtn{display:none}.burger{display:block}
+ nav.open .links{display:flex;position:absolute;top:76px;left:0;right:0;flex-direction:column;gap:0;background:#fff;color:var(--ink);padding:10px 24px 20px;box-shadow:0 20px 40px -20px rgba(0,0,0,.3)}
+ nav.open .links a{padding:14px 0;border-bottom:1px solid var(--line)}
+ .hero{padding-top:120px}
+ .hero .wrap,.orbit .wrap,.why .wrap,.pay .wrap,.about .wrap,.contact .wrap,.fundi .grid{grid-template-columns:1fr}
+ .hero .phones{height:440px}.hero .phones .p1{--w:190px;left:4%}.hero .phones .p2{--w:205px;left:42%}
+ .stage{height:560px}.fc{width:170px;padding:16px}
+ .steps{grid-template-columns:1fr}
+ .pay .stack{height:440px}.pay .stack .a{--w:190px}.pay .stack .b{--w:205px}
+ .fundi .photo{min-height:380px}.fundi .txt{padding:60px 24px}
+ .why .shot{order:2}
+ .row2,.perks{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="lg" viewBox="0 0 2148 732"><path d="M1181.5 251.8 L1180.8 252.5 L1180.8 326.0 L1181.0 326.2 L1181.0 348.5 L1180.8 348.8 L1180.8 361.2 L1181.0 361.5 L1181.0 373.8 L1180.8 374.0 L1180.8 458.8 L1181.0 459.0 L1181.0 467.5 L1180.8 467.8 L1180.8 495.5 L1181.0 495.8 L1181.0 501.5 L1180.8 501.8 L1180.8 531.2 L1181.0 531.5 L1181.0 534.2 L1180.8 534.5 L1180.8 546.5 L1181.0 546.8 L1180.8 562.0 L1181.0 562.2 L1180.8 563.0 L1181.0 563.8 L1181.5 564.0 L1187.0 564.0 L1187.2 564.2 L1216.2 564.2 L1216.5 564.5 L1278.5 564.5 L1278.8 564.2 L1284.5 564.2 L1285.0 563.8 L1285.0 465.5 L1285.2 465.2 L1285.2 458.0 L1285.0 457.8 L1285.0 317.5 L1285.2 317.2 L1285.0 252.2 L1284.2 251.5 L1234.0 251.5 L1233.8 251.8 L1186.5 251.5 L1186.2 251.8ZM1161.0 249.0 L1157.2 248.0 L1147.2 247.0 L1129.2 247.2 L1123.2 248.0 L1118.2 249.2 L1112.8 250.0 L1107.8 251.2 L1106.5 252.0 L1105.8 252.0 L1103.8 253.0 L1100.2 254.0 L1093.0 257.2 L1088.8 259.8 L1083.5 262.2 L1077.5 266.2 L1070.5 272.8 L1067.5 275.0 L1062.0 280.5 L1057.0 286.5 L1054.0 290.8 L1053.2 291.2 L1052.2 290.8 L1052.0 289.5 L1052.2 251.2 L1051.8 250.5 L1051.0 250.2 L1050.5 250.5 L977.5 250.2 L977.2 250.5 L953.2 250.8 L952.8 251.2 L952.8 481.2 L952.5 481.5 L952.8 481.8 L952.8 563.2 L953.2 563.8 L1055.0 563.5 L1055.5 562.8 L1055.5 553.0 L1055.8 552.8 L1055.8 410.2 L1056.0 410.0 L1056.0 405.8 L1057.0 396.2 L1059.8 384.5 L1062.8 376.5 L1064.8 372.5 L1073.0 360.0 L1079.8 353.0 L1082.8 350.5 L1090.0 345.2 L1094.8 342.5 L1108.8 337.2 L1117.5 335.5 L1124.2 334.8 L1139.2 334.8 L1139.5 335.0 L1152.8 336.0 L1154.8 336.5 L1157.2 336.5 L1160.5 337.2 L1161.2 337.0 L1161.5 336.2 L1161.2 335.2 L1161.2 328.0 L1161.5 327.8 L1161.5 253.0ZM611.0 302.5 L601.5 315.0 L594.0 326.8 L587.0 340.5 L584.8 346.8 L582.2 352.2 L582.0 353.8 L579.0 361.5 L576.0 374.2 L575.2 376.2 L573.2 388.0 L572.8 397.5 L572.2 400.0 L572.2 404.2 L572.0 404.5 L572.2 422.5 L572.8 424.8 L573.0 431.2 L573.8 435.0 L574.0 439.0 L578.2 459.2 L581.2 468.5 L583.0 471.8 L585.2 478.0 L593.5 494.8 L596.2 499.2 L601.5 506.8 L609.8 517.5 L620.8 528.8 L627.2 534.8 L634.5 540.0 L638.0 543.0 L647.8 549.5 L666.8 559.0 L672.8 561.0 L674.0 561.8 L694.8 567.8 L706.8 569.8 L714.0 570.5 L721.5 570.8 L721.8 571.0 L736.0 571.0 L736.2 570.8 L740.2 570.8 L747.2 570.0 L759.0 568.0 L766.0 566.2 L775.0 563.0 L776.5 562.8 L783.2 560.0 L800.2 551.5 L812.0 543.5 L823.0 533.5 L829.2 527.2 L830.2 525.5 L831.5 524.8 L832.2 525.8 L832.0 527.8 L832.2 528.0 L832.2 536.0 L832.5 536.2 L832.5 563.0 L833.0 563.5 L838.5 563.8 L838.8 563.5 L877.5 563.8 L877.8 563.5 L926.0 563.5 L930.0 563.0 L930.2 562.5 L930.2 518.5 L930.0 518.2 L930.2 251.8 L930.0 251.2 L926.5 250.8 L917.2 250.8 L917.0 250.5 L834.0 250.5 L833.0 251.2 L832.8 253.8 L832.5 285.8 L831.8 286.5 L830.5 285.5 L828.8 283.0 L821.2 275.8 L815.0 270.5 L804.8 263.2 L799.5 260.2 L790.8 256.0 L778.5 251.2 L777.5 251.2 L768.2 248.5 L762.5 247.5 L761.2 247.0 L744.2 245.0 L726.5 245.0 L708.8 247.0 L694.8 250.2 L693.0 251.0 L691.0 251.2 L689.5 252.0 L688.5 252.0 L685.5 253.2 L680.5 254.5 L677.0 256.0 L676.2 256.0 L671.8 258.2 L664.2 261.2 L657.2 265.0 L644.0 273.0 L631.2 282.5 L621.8 291.5 L619.5 293.2ZM740.0 327.8 L743.0 327.8 L743.2 327.5 L757.2 327.8 L763.0 328.5 L770.5 330.2 L781.2 334.2 L788.0 338.0 L796.0 343.5 L799.0 346.0 L806.5 353.8 L811.8 360.0 L815.2 365.5 L821.2 378.5 L823.5 386.2 L825.0 394.0 L825.2 400.0 L825.5 400.2 L825.5 411.2 L824.2 421.0 L820.8 434.0 L815.2 445.8 L812.8 449.8 L806.0 458.5 L799.5 465.0 L791.8 471.0 L784.0 475.5 L777.2 478.8 L770.2 481.0 L769.0 481.0 L763.8 482.2 L757.2 483.0 L752.5 483.0 L752.2 483.2 L743.2 483.2 L743.0 483.0 L738.0 482.8 L734.2 481.8 L732.8 481.8 L730.8 481.0 L727.5 480.5 L726.8 480.0 L725.0 479.8 L722.2 478.8 L710.5 472.8 L705.8 469.8 L700.8 465.8 L695.2 460.5 L690.8 455.2 L686.0 448.2 L683.0 443.0 L679.0 434.2 L676.5 426.2 L675.0 419.0 L674.5 414.5 L674.5 410.8 L674.2 410.5 L674.2 403.0 L674.5 402.8 L674.8 395.2 L675.8 389.2 L679.0 376.8 L685.2 364.2 L688.2 359.5 L693.2 353.2 L699.0 347.5 L706.2 341.2 L710.2 338.5 L719.5 333.8 L725.2 331.5 L729.2 330.2ZM242.8 176.5 L234.0 183.2 L224.8 191.0 L212.0 203.2 L200.8 216.2 L195.2 223.5 L190.2 231.0 L179.5 249.5 L176.5 255.5 L176.0 257.5 L172.2 265.5 L166.5 281.8 L164.8 289.8 L163.2 293.8 L162.0 299.0 L160.5 308.5 L160.2 313.2 L159.2 320.8 L159.0 339.2 L159.2 339.5 L159.2 344.2 L160.2 352.5 L160.2 355.2 L161.2 362.8 L163.0 372.0 L170.2 394.8 L173.0 400.2 L173.2 401.5 L177.0 410.0 L182.8 420.5 L190.2 431.0 L194.2 437.2 L201.0 445.0 L204.8 448.5 L207.5 451.8 L218.5 461.5 L227.2 468.5 L243.0 478.5 L259.5 486.5 L281.0 494.2 L299.2 498.8 L316.5 501.5 L330.2 502.0 L330.5 502.2 L341.2 502.2 L341.5 502.0 L352.8 501.8 L370.5 499.5 L371.8 499.0 L382.2 497.0 L390.8 494.8 L393.2 493.8 L394.2 493.8 L400.2 491.8 L403.2 490.2 L415.2 485.8 L429.5 478.5 L445.5 468.2 L454.8 460.8 L456.2 459.0 L457.2 459.0 L457.8 459.5 L458.8 466.0 L458.5 472.5 L457.5 478.5 L455.0 486.5 L449.8 495.5 L446.0 500.8 L443.0 503.8 L435.2 510.2 L429.8 514.2 L424.2 517.5 L415.5 521.8 L403.2 526.5 L393.8 529.5 L390.0 530.0 L378.5 532.8 L367.8 534.0 L364.5 534.8 L358.2 535.0 L356.8 535.5 L358.2 536.5 L363.5 536.8 L367.0 537.8 L372.0 537.8 L375.2 538.8 L383.0 538.8 L384.8 539.5 L386.8 539.8 L398.0 539.8 L401.2 540.8 L446.5 540.8 L448.0 540.2 L450.2 540.2 L452.8 539.8 L460.5 539.8 L463.0 538.8 L468.8 538.8 L471.8 537.8 L475.8 537.8 L478.2 536.8 L482.0 536.8 L484.0 535.8 L487.2 535.8 L489.2 534.8 L492.0 534.8 L493.8 533.8 L495.5 533.8 L497.0 532.8 L499.0 532.8 L500.2 531.8 L501.8 531.8 L503.5 530.8 L504.5 530.8 L506.0 529.8 L507.5 529.8 L509.0 528.8 L509.8 528.8 L511.2 527.8 L512.5 527.5 L513.2 526.8 L514.2 526.8 L515.5 525.8 L516.2 525.8 L517.0 525.0 L520.2 523.5 L525.8 518.0 L530.8 511.8 L535.5 504.5 L539.8 496.5 L542.5 489.8 L542.8 488.2 L543.5 487.0 L544.8 483.0 L544.8 482.0 L545.8 479.5 L545.8 478.2 L546.8 475.0 L548.0 464.2 L548.8 461.2 L548.5 445.0 L547.5 435.2 L547.0 433.8 L546.2 428.2 L543.5 418.0 L543.0 417.2 L541.5 412.0 L533.8 394.8 L538.8 386.5 L540.8 382.5 L548.8 363.5 L548.8 362.5 L549.5 361.0 L552.5 351.2 L555.8 336.5 L558.0 319.8 L558.5 307.5 L558.8 307.2 L558.8 295.8 L558.5 295.5 L557.5 279.5 L554.5 263.2 L550.8 249.0 L549.5 245.5 L548.8 244.5 L548.8 243.8 L546.8 238.2 L542.2 228.5 L540.0 225.5 L539.0 225.8 L533.2 229.8 L527.5 234.8 L513.8 244.8 L510.2 247.8 L500.8 254.2 L495.0 259.0 L488.2 263.0 L486.5 263.2 L486.2 263.0 L456.5 262.8 L455.8 261.8 L457.2 244.0 L457.8 241.2 L458.0 235.2 L460.8 214.2 L469.5 208.2 L477.0 203.8 L485.2 197.8 L497.8 189.8 L509.5 181.0 L509.5 180.2 L500.2 172.5 L490.8 166.0 L484.5 162.2 L470.5 155.0 L461.2 151.5 L454.2 148.2 L453.5 148.2 L442.2 144.2 L434.5 142.0 L421.0 139.0 L402.2 136.2 L395.0 136.0 L390.5 135.2 L382.8 135.0 L382.5 134.8 L370.0 134.8 L367.2 135.2 L363.2 135.2 L360.5 135.8 L354.2 136.0 L348.0 137.0 L342.2 137.2 L340.2 137.8 L338.5 137.8 L333.5 139.0 L331.8 139.0 L328.0 140.0 L326.5 140.0 L308.5 144.5 L303.8 146.2 L297.0 148.0 L277.0 156.5 L259.0 166.0ZM345.0 239.5 L352.8 239.5 L365.2 240.8 L374.8 243.0 L379.8 244.8 L381.0 245.5 L387.5 247.8 L393.0 251.0 L398.5 254.8 L407.5 262.2 L413.0 268.0 L415.8 271.5 L421.8 280.2 L425.8 287.8 L428.8 294.8 L430.5 300.5 L432.5 309.2 L433.5 318.5 L433.5 329.8 L432.8 337.5 L431.0 346.2 L428.8 353.8 L421.0 369.2 L417.0 375.0 L411.5 381.8 L405.8 387.8 L396.8 395.0 L391.2 398.5 L381.2 403.8 L375.8 405.8 L365.5 408.5 L354.5 409.8 L344.8 409.8 L335.5 408.5 L324.0 405.5 L308.0 397.8 L294.8 388.2 L289.0 382.5 L285.5 377.8 L283.0 375.0 L279.0 369.5 L276.2 364.5 L273.2 358.2 L270.8 351.2 L267.8 339.5 L266.8 333.0 L267.0 314.5 L267.8 309.8 L271.0 296.8 L272.8 291.8 L276.8 283.0 L281.8 275.2 L288.0 267.2 L294.0 261.0 L299.5 256.5 L306.5 251.5 L315.2 246.8 L322.2 244.0 L330.0 241.8 L335.0 240.8ZM1229.8 127.2 L1219.8 129.2 L1213.8 131.2 L1208.8 133.5 L1203.8 136.5 L1199.0 140.2 L1190.8 148.2 L1187.8 152.5 L1182.0 163.5 L1180.8 166.8 L1179.0 175.8 L1178.8 189.0 L1180.2 198.5 L1181.2 201.8 L1184.2 208.5 L1188.5 215.2 L1191.5 219.2 L1199.2 227.0 L1207.5 232.8 L1211.0 234.5 L1215.8 236.0 L1219.8 237.8 L1223.8 238.8 L1229.0 239.5 L1240.8 239.8 L1248.2 238.5 L1259.5 234.8 L1264.2 232.2 L1270.8 228.0 L1275.8 224.0 L1279.2 220.5 L1283.5 215.0 L1287.2 209.2 L1291.0 200.8 L1292.8 194.2 L1293.5 189.0 L1293.8 178.2 L1293.0 172.5 L1291.2 165.8 L1286.5 155.2 L1281.8 148.2 L1277.5 143.5 L1274.2 140.5 L1264.2 133.8 L1261.5 132.2 L1256.0 130.2 L1248.5 128.2 L1239.2 127.0Z" fill="currentColor" fill-rule="evenodd"/><path d="M1156 249 L1188 251 L1188 336 L1156 336 Z" fill="currentColor"/><path d="M229.8 511.8 L230.2 514.8 L232.0 517.8 L242.8 529.5 L254.8 541.5 L278.2 566.0 L286.2 573.8 L290.0 578.0 L301.5 589.2 L324.0 612.8 L334.5 623.0 L338.8 628.0 L351.0 640.2 L367.0 657.0 L369.5 658.8 L373.8 660.5 L376.5 661.0 L380.5 661.0 L383.0 660.5 L385.8 659.5 L388.8 657.8 L401.8 644.8 L425.2 620.2 L431.5 614.2 L435.5 609.8 L449.2 596.0 L453.2 591.5 L482.8 561.2 L514.5 529.5 L518.2 525.2 L517.5 525.0 L516.2 526.0 L515.5 526.0 L514.2 527.0 L513.2 527.0 L512.2 528.0 L511.2 528.0 L507.5 530.0 L506.0 530.0 L504.8 531.0 L503.5 531.0 L501.8 532.0 L500.2 532.0 L499.0 533.0 L497.0 533.0 L495.5 534.0 L493.8 534.0 L492.0 535.0 L489.2 535.0 L487.5 536.0 L484.0 536.0 L482.0 537.0 L478.5 537.0 L475.8 538.0 L471.8 538.0 L468.8 539.0 L463.0 539.0 L460.5 540.0 L453.0 540.0 L448.0 540.5 L446.5 541.0 L401.2 541.0 L398.0 540.0 L386.5 540.0 L382.8 539.0 L375.2 539.0 L372.0 538.0 L367.0 538.0 L363.2 537.0 L359.5 537.0 L355.2 535.8 L352.2 535.8 L352.0 535.5 L351.0 535.8 L339.8 535.8 L331.0 534.8 L325.2 534.8 L320.5 533.8 L318.8 533.8 L314.0 532.8 L309.2 532.2 L307.8 531.8 L306.0 531.8 L303.5 531.0 L295.8 529.8 L286.5 527.2 L284.5 527.0 L263.0 520.2 L246.5 513.5 L235.8 508.2 L234.0 508.0 L231.2 509.0 L230.5 509.8ZM1988.5 252.0 L1988.0 251.5 L1969.0 251.5 L1968.8 251.2 L1964.2 251.2 L1964.0 251.5 L1877.5 251.2 L1876.2 252.2 L1876.0 253.0 L1861.0 271.8 L1840.8 298.0 L1835.5 304.2 L1834.2 306.2 L1829.5 311.5 L1825.8 317.0 L1820.0 323.8 L1818.2 326.5 L1817.5 327.2 L1817.0 327.2 L1816.2 326.8 L1813.2 323.0 L1807.2 314.5 L1801.2 307.2 L1791.8 294.0 L1782.2 282.0 L1778.5 276.5 L1769.2 265.0 L1760.0 252.2 L1759.0 251.5 L1693.2 251.5 L1693.0 251.8 L1645.8 251.5 L1645.5 251.8 L1640.5 251.8 L1640.2 252.0 L1640.5 253.0 L1648.0 263.0 L1652.0 269.2 L1664.8 286.2 L1668.8 292.2 L1681.0 308.2 L1687.0 317.0 L1696.2 328.8 L1701.8 337.0 L1707.8 344.2 L1715.5 355.2 L1721.2 362.2 L1726.5 369.8 L1729.8 373.8 L1735.8 382.5 L1743.2 392.2 L1748.8 400.8 L1745.2 406.5 L1731.2 425.2 L1729.0 429.0 L1722.5 437.8 L1719.5 441.2 L1712.5 451.8 L1709.8 455.0 L1705.8 461.0 L1701.0 467.0 L1699.0 470.2 L1698.0 471.2 L1689.2 483.8 L1683.2 491.2 L1679.0 498.0 L1669.2 511.0 L1664.5 518.5 L1661.5 522.0 L1658.8 526.2 L1651.5 536.0 L1642.8 549.2 L1636.2 557.8 L1634.0 561.8 L1633.0 562.5 L1632.5 562.0 L1632.5 423.0 L1632.2 422.8 L1632.2 417.2 L1632.5 417.0 L1632.5 262.0 L1632.2 261.8 L1632.2 252.5 L1631.5 251.8 L1624.8 251.8 L1624.5 251.5 L1619.2 251.5 L1619.0 251.8 L1577.0 251.8 L1576.8 251.5 L1530.2 251.8 L1529.8 252.2 L1529.8 543.8 L1529.5 544.0 L1529.5 564.0 L1530.0 564.5 L1535.8 564.5 L1536.0 564.8 L1546.0 564.8 L1546.2 564.5 L1557.8 564.5 L1558.0 564.8 L1572.5 564.8 L1572.8 564.5 L1747.0 564.8 L1747.2 564.5 L1750.8 564.5 L1768.8 540.0 L1777.8 528.5 L1781.0 523.5 L1785.8 517.8 L1794.8 505.2 L1798.8 500.5 L1805.0 491.2 L1810.8 484.2 L1811.5 484.2 L1830.8 509.2 L1834.2 514.5 L1839.8 521.5 L1844.8 529.0 L1871.0 564.2 L1876.5 564.5 L1876.8 564.8 L1892.0 564.8 L1892.2 564.5 L1959.8 564.8 L1960.0 564.5 L1995.0 564.2 L1995.0 563.2 L1993.5 561.8 L1989.5 555.8 L1986.5 552.2 L1978.2 540.5 L1974.5 536.0 L1969.5 528.8 L1961.5 518.5 L1955.5 509.8 L1949.5 502.2 L1935.8 484.0 L1928.5 473.8 L1924.2 468.5 L1904.8 441.5 L1894.5 428.2 L1887.5 418.0 L1884.0 413.8 L1881.5 409.8 L1875.5 401.8 L1875.8 400.0 L1880.2 394.0 L1888.0 384.8 L1894.0 376.2 L1904.5 363.2 L1908.8 357.0 L1914.5 350.0 L1916.2 347.2 L1921.5 340.8 L1930.5 328.5 L1935.5 322.5 L1943.0 312.0 L1952.5 300.5 L1957.0 294.0 L1984.5 258.0ZM1513.2 135.8 L1507.5 134.2 L1505.2 134.0 L1504.2 133.5 L1498.8 132.8 L1497.5 132.2 L1494.2 132.0 L1491.5 131.2 L1488.2 131.0 L1484.8 130.2 L1479.0 130.0 L1474.5 129.2 L1462.2 128.8 L1462.0 128.5 L1450.5 128.5 L1446.8 129.0 L1442.2 129.0 L1426.0 131.2 L1425.0 131.8 L1421.5 132.2 L1411.0 135.2 L1400.0 139.2 L1385.2 146.8 L1380.8 149.5 L1376.5 153.0 L1371.8 156.2 L1361.5 166.0 L1355.0 173.8 L1350.0 181.0 L1348.0 184.5 L1342.2 196.2 L1340.0 201.8 L1337.2 210.0 L1334.2 221.5 L1332.8 229.8 L1332.8 231.2 L1332.2 232.8 L1332.2 234.8 L1331.5 239.0 L1331.5 243.0 L1331.0 247.5 L1331.0 254.5 L1330.8 255.0 L1329.8 255.8 L1324.8 255.8 L1324.5 256.0 L1303.0 256.0 L1302.0 255.8 L1301.2 256.0 L1300.8 256.8 L1300.5 295.0 L1300.8 295.2 L1300.8 332.8 L1301.0 333.0 L1301.0 335.5 L1302.0 336.0 L1303.5 335.8 L1304.0 336.0 L1328.2 335.8 L1329.8 336.8 L1329.8 345.0 L1330.0 345.2 L1330.0 564.0 L1330.5 564.5 L1331.5 564.8 L1350.0 564.8 L1350.2 564.5 L1357.0 564.5 L1357.2 564.8 L1370.0 564.8 L1370.2 564.5 L1425.5 564.8 L1425.8 564.5 L1430.5 564.5 L1431.5 563.8 L1431.5 380.8 L1431.8 380.5 L1431.8 377.2 L1431.5 377.0 L1431.5 337.2 L1431.8 336.5 L1432.8 335.8 L1458.5 335.8 L1458.8 336.0 L1482.2 336.0 L1482.5 335.8 L1494.8 335.8 L1495.0 336.0 L1509.2 335.8 L1510.2 336.0 L1511.5 335.8 L1512.8 336.0 L1513.5 335.8 L1514.0 335.0 L1514.0 261.2 L1513.8 261.0 L1513.8 256.5 L1513.2 256.0 L1433.2 255.8 L1432.0 254.5 L1432.0 247.5 L1432.8 241.8 L1433.8 237.8 L1436.8 230.5 L1439.8 226.0 L1445.0 220.5 L1447.0 219.0 L1454.2 215.2 L1461.8 213.0 L1466.8 212.5 L1477.8 212.5 L1478.0 212.2 L1513.2 212.5 L1513.8 212.2 L1514.0 211.8 L1514.0 197.8 L1514.2 197.5 L1514.2 194.2 L1514.0 194.0 L1514.0 136.5ZM1581.0 128.2 L1571.5 130.2 L1563.8 133.2 L1558.0 136.2 L1547.5 144.8 L1542.0 150.8 L1538.2 156.8 L1534.0 165.8 L1534.0 166.5 L1533.0 168.8 L1531.8 174.0 L1531.0 180.0 L1531.2 191.8 L1531.8 193.5 L1532.0 196.8 L1533.0 200.5 L1535.2 206.8 L1538.2 212.8 L1543.0 220.0 L1550.5 227.5 L1556.5 231.8 L1560.8 234.2 L1565.8 236.5 L1574.5 239.5 L1582.5 240.8 L1595.5 240.5 L1604.0 238.8 L1608.0 237.5 L1615.5 234.2 L1625.0 228.0 L1628.0 225.5 L1633.5 220.0 L1640.5 209.8 L1642.8 205.0 L1644.5 200.0 L1646.5 190.0 L1646.2 178.0 L1645.5 173.0 L1643.5 165.5 L1638.5 155.5 L1635.0 150.5 L1632.2 147.2 L1629.0 144.0 L1624.5 140.2 L1620.8 137.5 L1615.0 134.2 L1608.2 131.2 L1604.2 130.0 L1603.2 130.0 L1600.0 129.0 L1598.0 129.0 L1594.5 128.2 L1589.5 128.2 L1589.2 128.0Z" fill="#F46A25" fill-rule="evenodd"/><path d="M1511 256 L1537 256 L1537 335 L1511 335 Z" fill="#F46A25"/></symbol></svg>
+<nav id="nav"><div class="wrap">
+ <a href="#top" class="logo" aria-label="GariFix home"><svg viewBox="0 0 2148 732"><use href="#lg"/></svg></a>
+ <div class="links"><a href="#features">Features</a><a href="#how">How it works</a><a href="#pay">Pricing</a><a href="#fundis">For fundis</a><a href="#faq">FAQ</a></div>
+ <a class="btn btn-or navbtn" href="/">Open the app</a>
+ <button class="burger" aria-label="Menu" onclick="document.getElementById('nav').classList.toggle('open')">☰</button>
+</div></nav>
+
+<header class="hero" id="top">
+ <div class="bg"></div><div class="tint"></div>
+ <div class="wrap">
+  <div class="reveal">
+   <span class="eyebrow" style="color:#FFB48A">● Now live in Thika, Kenya</span>
+   <h1 style="margin-top:18px">Car help,<br><span>minutes away.</span></h1>
+   <p>Broken down? GariFix finds a verified fundi near you. They call before they drive, you watch them come on the map, and you pay by M-Pesa or cash only after the job is done.</p>
+   <div class="ctas"><a class="btn btn-or" href="/">Get help now →</a><a class="btn btn-ghost" href="#fundis">I'm a fundi</a></div>
+   <div class="note">No app store needed. Opens in your phone's browser and installs in one tap.</div>
+   <div class="trust"><div><b>KSh 0</b>upfront</div><div><b>Call first</b>before any trip</div><div><b>Verified</b>fundis only</div></div>
+  </div>
+  <div class="phones reveal">
+   <div class="phone p1"><img src="img/10-home-light.webp" alt="GariFix home screen with a map and a Get help now button"></div>
+   <div class="phone p2"><img src="img/14-enroute.webp" alt="Live map showing the fundi on the way"></div>
+   <div class="badge" style="left:0;top:330px"><i style="background:var(--or)">⏱</i>Fundi ~6 min away</div>
+   <div class="badge" style="right:0;top:80px"><i style="background:#127A3E">✓</i>Verified · 4.8★</div>
+  </div>
+ </div>
+</header>
+
+<section class="story"><div class="wrap center">
+ <span class="eyebrow">Real roads, real help</span>
+ <h2 style="margin-top:14px">From the roadside to back on the road.</h2>
+ <div class="grid" style="text-align:left">
+  <div class="ph reveal"><div class="im" style="background-image:url(img/driver.webp);background-position:center 70%"></div>
+   <div class="badge" style="right:24px;top:24px"><i style="background:var(--blue)">🔍</i>Finding fundis near you…</div>
+   <span class="tag">Before</span><h3>Stuck? Open GariFix.</h3><p>One tap shares your location and problem with verified fundis nearby. No more calling around.</p></div>
+  <div class="ph reveal"><div class="im" style="background-image:url(img/handshake.webp);background-position:center 75%"></div>
+   <div class="badge" style="left:24px;top:24px"><i style="background:#127A3E">✓</i>Fundi arrived · job code 4826</div>
+   <span class="tag" style="background:#127A3E">After</span><h3>Fixed right where you stopped.</h3><p>The fundi called first, came straight to you, and showed the price before any work. You pay after.</p></div>
+ </div>
+</div></section>
+
+<section class="orbit" id="features"><div class="wrap">
+ <div class="reveal">
+  <span class="eyebrow">Roadside help, simplified</span>
+  <h2 style="margin-top:14px">Everything you need when your car stops.</h2>
+  <p class="lead" style="margin-top:16px">One app for breakdowns, repairs, towing and car services around Thika: Makongeni, Section 9, Blue Post, Kiganjo, Ngoingwa and town.</p>
+  <div class="hl">
+   <div class="ico" style="background:var(--or)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></div>
+   <h3 style="font-size:20px;margin-top:16px">Help comes to you</h3>
+   <p style="color:var(--mut);font-size:15px;margin-top:6px">Share your location once. The nearest available fundi gets your request, with your problem and car details, before they set off.</p>
+  </div>
+ </div>
+ <div class="stage reveal">
+  <div class="phone"><img src="img/11-request.webp" alt="Request screen with problem categories"></div>
+  <div class="fc" style="left:0;top:10px"><div class="ico" style="background:var(--blue)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8 6.2 21l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></div><h4>Repairs on the spot</h4><p>Battery, tyres, engine, brakes, electrics</p></div>
+  <div class="fc hot" style="right:0;top:40px"><div class="ico" style="background:var(--or)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 13h13l3 3v3H3zM5 13V8h7l4 5"/><circle cx="7" cy="19" r="1.6"/><circle cx="16" cy="19" r="1.6"/></svg></div><h4>Towing</h4><p>When it can't be fixed at the roadside</p></div>
+  <div class="fc" style="left:10px;bottom:20px"><div class="ico" style="background:#127A3E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg></div><h4>Pay after</h4><p>M-Pesa or cash, straight to the fundi</p></div>
+  <div class="fc" style="right:10px;bottom:0"><div class="ico" style="background:#7A3FE0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div><h4>Verified fundis</h4><p>Checked profiles, photos and reviews</p></div>
+ </div>
+</div></section>
+
+<section class="why"><div class="wrap">
+ <div class="shot reveal"><div class="phone" style="--w:280px"><img src="img/13-call.webp" alt="Call before travel screen"></div></div>
+ <div class="reveal">
+  <span class="eyebrow">Why GariFix</span>
+  <h2 style="margin-top:14px;margin-bottom:30px">Built so nobody wastes a trip.</h2>
+  <div class="list">
+   <div class="item"><div class="ico" style="background:var(--or)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2"/></svg></div><div><h3>Call before travel</h3><p>The fundi and the driver both confirm a call in the app before the trip starts. No call, no journey, and no fake requests.</p></div></div>
+   <div class="item"><div class="ico" style="background:var(--blue)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></div><div><h3>Live tracking</h3><p>See exactly where your fundi is and when they'll arrive. No more “niko karibu.”</p></div></div>
+   <div class="item"><div class="ico" style="background:#127A3E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></div><div><h3>Price before work</h3><p>Every part and labour line on an itemised quote. Approve it, or decline and pay only the call-out fee.</p></div></div>
+   <div class="item"><div class="ico" style="background:#7A3FE0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><div><h3>Job code on arrival</h3><p>A 4-digit code proves the right fundi reached the right car. Reviews only come from paid jobs.</p></div></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="how center" id="how"><div class="wrap">
+ <span class="eyebrow" style="color:#FFB48A">How it works</span>
+ <h2 style="margin-top:14px">From stuck to sorted in three steps.</h2>
+ <p class="lead">No sign-up forms. Just your phone number and a one-time code.</p>
+ <div class="steps">
+  <div class="step reveal"><div class="n">STEP 01</div><h3>Ask for help</h3><p>Pick the problem in one tap, or describe it in your own words.</p><div class="phone"><img src="img/12-finding.webp" alt="Finding a fundi"></div></div>
+  <div class="step reveal"><div class="n">STEP 02</div><h3>Fundi calls, then comes</h3><p>A verified fundi accepts, calls you to confirm, then drives over. Track them live.</p><div class="phone"><img src="img/14-enroute.webp" alt="Fundi on the way"></div></div>
+  <div class="step reveal"><div class="n">STEP 03</div><h3>Approve, fix, pay</h3><p>Approve the quote, get fixed, then pay by M-Pesa or cash. Rate your fundi.</p><div class="phone"><img src="img/15-quote.webp" alt="Itemised quote"></div></div>
+ </div>
+</div></section>
+
+<section class="pay" id="pay"><div class="wrap">
+ <div class="reveal">
+  <span class="eyebrow">Pay after the job</span>
+  <div class="zero" style="margin-top:10px">KSh 0</div>
+  <h2 style="margin-top:6px">upfront. Ever.</h2>
+  <p class="lead" style="margin-top:16px">Paying before a service is a hard ask. With GariFix, the price is agreed in the app and money only moves once your car is fixed.</p>
+  <div class="ticks">
+   <div><span>✓</span>Pay the fundi's M-Pesa number directly, or in cash</div>
+   <div><span>✓</span>GariFix never holds your money</div>
+   <div><span>✓</span>Both of you get a record of the job and the amount</div>
+   <div><span>✓</span>Refuse a quote? Pay only the agreed call-out fee</div>
+  </div>
+ </div>
+ <div class="stack reveal">
+  <div class="phone a"><img src="img/15-quote.webp" alt="Quote screen"></div>
+  <div class="phone b"><img src="img/16-pay.webp" alt="Pay after the job screen"></div>
+ </div>
+</div></section>
+
+<section class="fundi" id="fundis"><div class="grid">
+ <div class="photo" role="img" aria-label="A fundi fixing a car's front brake while the driver watches"></div>
+ <div class="txt reveal">
+  <span class="eyebrow">For fundis</span>
+  <h2 style="margin-top:14px">Real jobs near you. <span style="color:var(--or)">No pranks.</span></h2>
+  <p class="lead" style="margin-top:16px">Go online when you're free, accept jobs close by, and build a name with photos of your work and reviews from paid customers.</p>
+  <div class="perks">
+   <div><b>Free to join</b>Sign up with your phone number</div>
+   <div><b>Call first</b>Confirm the client before you drive</div>
+   <div><b>Paid on the spot</b>M-Pesa or cash, straight to you</div>
+   <div><b>Your profile</b>Work photos, services and stars</div>
+  </div>
+  <div><a class="btn btn-or" href="/">Join as a fundi →</a></div>
+ </div>
+</div></section>
+
+<section class="about"><div class="wrap">
+ <div class="reveal">
+  <span class="eyebrow">About GariFix</span>
+  <h2 style="margin-top:14px">Made in Kenya, for Kenyan roads.</h2>
+  <h3>Our mission</h3>
+  <p>To make roadside help as easy as calling a ride: fast, fairly priced and safe for both the driver and the fundi.</p>
+  <h3>Our story</h3>
+  <p>GariFix started in Thika with a simple problem. Drivers didn't know who to call, and good fundis kept losing time and fuel on requests that went nowhere. So we built a way for both sides to trust each other before anyone moves.</p>
+ </div>
+ <div class="reveal">
+  <h3 style="margin-top:0">What we stand for</h3>
+  <div class="vals">
+   <div class="val"><div class="ico" style="background:var(--blue)">◎</div><div><h4>Trust both ways</h4><p>Verified fundis, real drivers, a call before every trip.</p></div></div>
+   <div class="val"><div class="ico" style="background:var(--or)">⚖</div><div><h4>Fair prices</h4><p>Clear quotes before work, and no money until it's done.</p></div></div>
+   <div class="val"><div class="ico" style="background:#127A3E">⚡</div><div><h4>Speed</h4><p>The nearest available help, not whoever you happen to know.</p></div></div>
+   <div class="val"><div class="ico" style="background:#7A3FE0">📶</div><div><h4>Works on any phone</h4><p>Light on data, installs from the browser, readable in the sun.</p></div></div>
+  </div>
+  <a class="btn btn-line" href="#contact" style="margin-top:30px">Get in touch →</a>
+ </div>
+</div></section>
+
+<section class="faq" id="faq"><div class="wrap center">
+ <span class="eyebrow">FAQ</span>
+ <h2 style="margin-top:14px">Questions, answered.</h2>
+ <div class="list" style="text-align:left">
+  <details open><summary>What is GariFix?</summary><p>GariFix is an app that connects drivers with verified mechanics (fundis), towing and car services nearby. It works in your phone's browser, so there's nothing to download from an app store.</p></details>
+  <details><summary>Where does GariFix work?</summary><p>We're starting in Thika, Kenya, including Makongeni, Section 9, Blue Post, Kiganjo and Ngoingwa. More areas around Kiambu are coming next.</p></details>
+  <details><summary>Do I pay before the fundi comes?</summary><p>No. You approve an itemised quote first, and pay the fundi by M-Pesa or cash only after the job is done. If you decline the quote, you pay only the call-out fee you agreed to.</p></details>
+  <details><summary>How do I know the fundi is legit?</summary><p>Fundis are verified before they can take jobs. You can see their profile, photos of their work and reviews from paid jobs. When they arrive, you give them a 4-digit job code, so you know it's the right person.</p></details>
+  <details><summary>What if the fundi doesn't show up?</summary><p>If a fundi doesn't start moving within 10 minutes, your request goes back to other fundis nearby. If nobody can be reached after the call, the job is released with no penalty.</p></details>
+  <details><summary>How do I install it on my phone?</summary><p>Open the GariFix link in Chrome (Android) or Safari (iPhone), then tap “Add to Home screen”. It opens full-screen like a normal app and updates itself.</p></details>
+ </div>
+</div></section>
+
+<section class="cta"><div class="bg"></div><div class="tint"></div><div class="wrap">
+ <div><h2>Stuck right now? <span>Help is a tap away.</span></h2><p>Open GariFix in your browser. No download, no sign-up forms.</p></div>
+ <div style="display:flex;gap:14px;flex-wrap:wrap"><a class="btn btn-or" href="/">Get help now →</a><a class="btn btn-ghost" href="/">Join as a fundi</a></div>
+</div></section>
+
+<section class="contact" id="contact"><div class="wrap">
+ <div class="reveal">
+  <span class="eyebrow">Contact</span>
+  <h2 style="margin-top:14px">Talk to us.</h2>
+  <p class="lead" style="margin-top:16px">Questions, partnerships, or want to list your garage? Send us a message and we'll reply on WhatsApp.</p>
+  <div class="cinfo">
+   <a href="tel:+254726354988"><span class="ico" style="background:var(--blue)">☎</span>+254 726 354 988</a>
+   <a href="https://wa.me/254726354988" target="_blank" rel="noopener"><span class="ico" style="background:#1FB45A">✆</span>WhatsApp us</a>
+   <div><span class="ico" style="background:var(--or)">⌖</span>Thika, Kiambu County, Kenya</div>
+  </div>
+ </div>
+ <form class="reveal" id="cform">
+  <div class="row2"><input name="name" placeholder="Your name" required><input name="phone" placeholder="Phone number" inputmode="tel"></div>
+  <select name="topic"><option>I'm a driver</option><option>I'm a fundi / garage</option><option>Partnership</option><option>Something else</option></select>
+  <textarea name="msg" placeholder="Your message" required></textarea>
+  <button class="btn btn-blue" type="submit">Send on WhatsApp →</button>
+  <p class="small">This opens WhatsApp with your message ready to send.</p>
+ </form>
+</div></section>
+
+<footer><div class="wrap">
+ <div><svg viewBox="0 0 2148 732"><use href="#lg"/></svg><p style="margin-top:14px;max-width:300px">Car help, minutes away. Verified fundis near you in Thika, Kenya.</p></div>
+ <div class="cols">
+  <div><h5>Product</h5><a href="#features">Features</a><a href="#how">How it works</a><a href="#pay">Pricing</a><a href="/">Open the app</a></div>
+  <div><h5>Company</h5><a href="#fundis">For fundis</a><a href="#faq">FAQ</a><a href="#contact">Contact</a></div>
+ </div>
+ <div class="copy"><span>© 2026 GariFix. All rights reserved.</span><span>Designed by PixelPen Studio</span></div>
+</div></footer>
+
+<script>
+const nav=document.getElementById('nav');
+const onScroll=()=>nav.classList.toggle('solid',scrollY>40);onScroll();addEventListener('scroll',onScroll,{passive:true});
+document.querySelectorAll('nav .links a').forEach(a=>a.addEventListener('click',()=>nav.classList.remove('open')));
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+document.getElementById('cform').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);
+ const t=`Hi GariFix, I'm ${f.get('name')}${f.get('phone')?' ('+f.get('phone')+')':''}. ${f.get('topic')}.\n\n${f.get('msg')}`;
+ open('https://wa.me/254726354988?text='+encodeURIComponent(t),'_blank','noopener')});
+</script>
+</body>
+</html>
