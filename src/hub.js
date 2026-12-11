@@ -165,14 +165,21 @@ export class HubCore {
     const base = mode === "sandbox" ? "https://api.sandbox.africastalking.com" : "https://api.africastalking.com";
     const form = new URLSearchParams({ username: this.env.AT_USERNAME || "", to: "+" + phone, message: text });
     if (this.env.AT_SENDER_ID && mode !== "sandbox") form.set("from", this.env.AT_SENDER_ID);
-    let ok = false;
+    let ok = false; this.smsWhy = "";
     try {
       const r = await this.fetch_(base + "/version1/messaging", { method: "POST", headers: { apiKey: this.env.AT_API_KEY || "", Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" }, body: form.toString() });
       const j = await r.json().catch(() => null);
       const rec = j && j.SMSMessageData && j.SMSMessageData.Recipients && j.SMSMessageData.Recipients[0];
       ok = r.ok && rec && (rec.status === "Success" || [100, 101, 102].includes(Number(rec.statusCode)));
-      if (!ok) console.error("SMS failed", r.status, JSON.stringify(j));
-    } catch (e) { console.error("SMS error", e); }
+      if (!ok) { console.error("SMS failed", r.status, JSON.stringify(j));
+        const st = String((rec && rec.status) || (j && j.SMSMessageData && j.SMSMessageData.Message) || (typeof j === "string" ? j : "") || ""), sc = Number(rec && rec.statusCode);
+        this.smsWhy = r.status === 401 || /authenticat|api ?key|username/i.test(st) ? "auth"
+          : sc === 405 || /insufficient|balance/i.test(st) ? "balance"
+          : /senderid|sender id/i.test(st) || sc === 404 ? "sender"
+          : sc === 406 || /blacklist/i.test(st) ? "blocked"
+          : sc === 403 || /invalidphone|invalid phone/i.test(st) ? "number"
+          : (st ? "other:" + st.slice(0, 60) : "other:HTTP " + r.status); }
+    } catch (e) { console.error("SMS error", e); this.smsWhy = "network"; }
     return ok;
   }
   async otpSend(b, ip) {
@@ -188,7 +195,17 @@ export class HubCore {
     if (!fixed) {
       if (this.smsMode() === "none") throw new ApiError(503, "sms_off", "SMS sign-in is not switched on yet. Please try again later.");
       const ok = await this.sendSms(phone, `GariFix code: ${code}. It expires in 10 minutes. Never share this code with anyone.\n\n@${this.otpHost || "garifix.garifix.workers.dev"} #${code}`);
-      if (!ok) throw new ApiError(502, "sms_failed", "We couldn't send the SMS. Check the number and try again.");
+      if (!ok) {
+        const w = this.smsWhy || "";
+        const msg = w === "balance" ? "We couldn't send the SMS: the GariFix SMS account has no credit. (Owner: top up Africa's Talking.)"
+          : w === "auth" ? "We couldn't send the SMS: the SMS settings are wrong. (Owner: check AT_USERNAME and AT_API_KEY in Cloudflare.)"
+          : w === "sender" ? "We couldn't send the SMS: the sender name isn't approved. (Owner: remove AT_SENDER_ID in Cloudflare for now.)"
+          : w === "blocked" ? "This number has blocked bulk SMS, so the code can't reach it. Try another number."
+          : w === "number" ? "That number can't receive SMS. Check it and try again."
+          : w === "network" ? "We couldn't reach the SMS service. Please try again in a minute."
+          : "We couldn't send the SMS. Please try again. (" + w.replace(/^other:/, "") + ")";
+        throw new ApiError(502, "sms_failed", msg);
+      }
     }
     this.sql.exec(`INSERT INTO otps(phone,ch,exp,tries,sent_at,hour_start,sends) VALUES(?,?,?,?,?,?,?) ON CONFLICT(phone) DO UPDATE SET ch=excluded.ch, exp=excluded.exp, tries=0, sent_at=excluded.sent_at, hour_start=excluded.hour_start, sends=excluded.sends`,
       phone, await sha(phone + ":" + code + ":" + (this.env.CODE_PEPPER || "gf")), now + OTP_TTL, 0, now, hourStart, sends);
