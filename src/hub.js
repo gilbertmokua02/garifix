@@ -4,7 +4,7 @@
 import { makeVapid, sendPush } from "./push.js";
 
 export const AREAS = ["Thika Town CBD","Section 9","Blue Post / Chania","Makongeni","Kiandutu","Landless","Ngoingwa","Kiganjo","Thika Superhighway","Witeithie","Gatuanyaga","Gatundu","Juja","Ruiru"];
-export const SERVICES = ["mechanic","towing","tyres","battery","electrical","body"];
+export const SERVICES = ["mechanic","towing","tyres","battery","electrical","mobile","body"];
 const RADII = [5, 10, 20, 40];
 const ETAS = [10, 20, 30, 45];
 const ACTIVE = ["open","accepted","enroute","arrived","quoted","approved","completed","cashpending","disputed"];

@@ -273,11 +273,11 @@ const LISTED=[
  {name:"AutoXpress Thika",area:"Thika Town CBD",addr:"Thika branch",services:["tyres","battery","mechanic"],phone:"",src:"https://auto-xpress.co.ke/contact-us",srcName:"AutoXpress branch list"}
 ];
 const MAX_X=15,SUGG=['Car AC repair','Wheel alignment','Diagnostics','Oil change & service','Gearbox','Suspension','Brakes','Exhaust','Windscreen & glass','Car wash','Upholstery','Key programming','Car wiring','Radiator'];
-const SERVICES=[{k:'mechanic',l:'Mechanic',i:'wrench'},{k:'towing',l:'Towing',i:'truck'},{k:'tyres',l:'Tyres',i:'tyre'},{k:'battery',l:'Battery',i:'battery'},{k:'electrical',l:'Electrical',i:'bolt'},{k:'body',l:'Body & paint',i:'paint'}];
+const SERVICES=[{k:'mechanic',l:'General mechanic',i:'wrench'},{k:'electrical',l:'Auto electrician',i:'bolt'},{k:'battery',l:'Battery',i:'battery'},{k:'tyres',l:'Tyres / puncture',i:'tyre'},{k:'towing',l:'Tow truck',i:'truck'},{k:'mobile',l:'Mobile mechanic',i:'wrench'}];
 const OTHER='Something else';
 const PROBLEMS={mechanic:["Won't start","Overheating","Strange noise","Brakes","Engine warning light","Not sure"],towing:["Accident","Breakdown, can't drive","Stuck in mud or ditch","Not sure"],tyres:["Flat tyre","Puncture repair","Need a new tyre","Not sure"],battery:["Battery dead","Jump-start","New battery","Not sure"],electrical:["Lights not working","Fuses or wiring","Alternator or charging","Not sure"],body:["Dent or scratch","Respray","Windscreen","Not sure"]};
 for(const k in PROBLEMS)PROBLEMS[k].push(OTHER);
-const SL=Object.fromEntries(SERVICES.map(s=>[s.k,s.l]));
+const SL={body:'Body & paint',...Object.fromEntries(SERVICES.map(s=>[s.k,s.l]))};
 const FLOW=['open','accepted','enroute','arrived','quoted','approved','completed','paid'];
 const STEPL={open:'Finding a fundi',accepted:'Fundi accepted',enroute:'On the way',arrived:'Fundi arrived',quoted:'Quote ready',approved:'Work in progress',completed:'Check and pay',cashpending:'Confirming cash',paid:'Paid · Done',disputed:'Under review',cancelled:'Cancelled'};
 const ENDED=['paid','cancelled'];const EXPIRE=45*60000,STALE=10*60000;
@@ -1028,7 +1028,7 @@ setInterval(()=>{shareLoc(false);if(S.me&&['job','pjob','main'].includes(S.view)
 <style>.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:30;width:min(408px,calc(100% - 32px));background:#0E1116;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 24px rgba(11,26,94,.35);font:600 14px Inter,system-ui,sans-serif}.updbar button{margin-left:auto;border:0;border-radius:14px;background:#F46A25;color:#fff;font:700 14px Inter,system-ui,sans-serif;height:40px;padding:0 16px}</style>
 <script>
 /* Keeps the installed app up to date: checks for a new version when the app is opened or brought back, and every few minutes. */
-(function(){var BUILD="25ad92acb17d",shown=false;
+(function(){var BUILD="37842955efc5",shown=false;
 function busy(){var a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
 function apply(){try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()})}catch(e){}location.reload()}
 function offer(){if(shown)return;shown=true;var d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');d.innerHTML='<span>A new version of GariFix is ready.</span><button type="button">Update</button>';d.querySelector('button').onclick=apply;document.body.appendChild(d)}
