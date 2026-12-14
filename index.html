@@ -373,8 +373,7 @@ function vReset(){const care=`https://wa.me/${CARE_PHONE}?text=${encodeURICompon
  const sms=S.rsCode?`<form id="fRsSms" class="col"><label class="f" for="rsC">Code from the SMS</label><input id="rsC" class="in" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="••••" style="font-size:22px;letter-spacing:.5em;text-align:center">${pinIn('rsN','New 4-digit PIN')}${pinIn('rsN2','Type the new PIN again')}<button class="btn" style="margin-top:14px" type="submit" ${S.pending?'disabled':''}>${S.pending?'Checking…':'Save new PIN'}</button></form><button class="link" data-a="rsSms" style="display:block;margin:10px auto 0">Didn't get it? Send again</button>`
   :`<button class="btn" data-a="rsSms" style="width:100%" ${S.pending?'disabled':''}>${S.pending?'Sending…':'Send me a code by SMS'}</button><div class="xs mut" style="margin-top:8px;text-align:center">We send a 4-digit code to this number. Then you create a new PIN.</div>`;
  return `${head('Reset your PIN','toCode')}<p class="mut" style="margin:10px 0 18px">For <b style="color:var(--ink)">+254 ${esc(S.phone)}</b></p>
- ${sms}<h2 class="h2" style="margin:28px 4px 8px;font-size:17px">No SMS?</h2>
- ${S.pinQ?`<form id="fReset" class="col"><label class="f" for="rsA">${esc(S.pinQ)}</label><input id="rsA" class="in" autocomplete="off" placeholder="Your answer">
+  ${S.pinQ?`<form id="fReset" class="col"><label class="f" for="rsA">${esc(S.pinQ)}</label><input id="rsA" class="in" autocomplete="off" placeholder="Your answer">
  <label class="f" for="rsP">New 4-digit PIN</label><input id="rsP" class="in" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" placeholder="••••" style="font-size:22px;letter-spacing:.5em;text-align:center">
  <label class="f" for="rsP2">Type the new PIN again</label><input id="rsP2" class="in" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" placeholder="••••" style="font-size:22px;letter-spacing:.5em;text-align:center">
  <button class="btn" style="margin-top:14px" type="submit" ${S.pending?'disabled':''}>${S.pending?'Checking…':'Reset PIN'}</button></form>
@@ -1094,7 +1093,7 @@ setInterval(()=>{shareLoc(false);if(S.me&&['job','pjob','main'].includes(S.view)
 <style>.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:30;width:min(408px,calc(100% - 32px));background:#0E1116;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 24px rgba(11,26,94,.35);font:600 14px Inter,system-ui,sans-serif}.updbar button{margin-left:auto;border:0;border-radius:14px;background:#F46A25;color:#fff;font:700 14px Inter,system-ui,sans-serif;height:40px;padding:0 16px}</style>
 <script>
 /* Keeps the installed app up to date: checks for a new version when the app is opened or brought back, and every few minutes. */
-(function(){var BUILD="7b7aaa9da37c",shown=false;
+(function(){var BUILD="a1f7c2c146f5",shown=false;
 function busy(){var a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
 function apply(){try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()})}catch(e){}location.reload()}
 function offer(){if(shown)return;shown=true;var d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');d.innerHTML='<span>A new version of GariFix is ready.</span><button type="button">Update</button>';d.querySelector('button').onclick=apply;document.body.appendChild(d)}
