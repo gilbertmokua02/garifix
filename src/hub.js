@@ -41,6 +41,7 @@ function cleanLoc(l, now) {
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
 export function rand(bytes) { const a = new Uint8Array(bytes); crypto.getRandomValues(a); return hex(a); }
 function digits(n) { const a = new Uint32Array(n); crypto.getRandomValues(a); return [...a].map(x => x % 10).join(""); }
+function normAns(s) { return String(s || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim().slice(0, 60); }
 async function sha(s) { return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))); }
 
 function b64(buf) { const a = new Uint8Array(buf); let s = ""; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); }
@@ -68,9 +69,10 @@ export class HubCore {
     this.sql.exec(`CREATE INDEX IF NOT EXISTS req_created ON requests(created)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS photos(id TEXT PRIMARY KEY, uid TEXT NOT NULL, type TEXT NOT NULL, b64 TEXT NOT NULL, created INTEGER NOT NULL)`);
     try { this.sql.exec(`ALTER TABLE photos ADD COLUMN private INTEGER NOT NULL DEFAULT 0`); } catch (e) { /* column exists */ }
-    for (const c of ["pin TEXT", "pin_tries INTEGER NOT NULL DEFAULT 0", "pin_lock INTEGER NOT NULL DEFAULT 0"]) { try { this.sql.exec(`ALTER TABLE users ADD COLUMN ${c}`); } catch (e) { /* exists */ } }
+    for (const c of ["pin TEXT", "pin_tries INTEGER NOT NULL DEFAULT 0", "pin_lock INTEGER NOT NULL DEFAULT 0", "sq TEXT", "sa TEXT", "sa_tries INTEGER NOT NULL DEFAULT 0", "sa_lock INTEGER NOT NULL DEFAULT 0"]) { try { this.sql.exec(`ALTER TABLE users ADD COLUMN ${c}`); } catch (e) { /* exists */ } }
     this.sql.exec(`CREATE TABLE IF NOT EXISTS visits(day TEXT NOT NULL, kind TEXT NOT NULL, vid TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(day, kind, vid))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS pin_reqs(phone TEXT PRIMARY KEY, created INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY, uid TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY, by TEXT NOT NULL, pid TEXT NOT NULL, job TEXT, reason TEXT NOT NULL, note TEXT, created INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0)`);
   }
@@ -110,6 +112,9 @@ export class HubCore {
       if (path === "/api/visit" && m === "POST") { if (this.limit("visit:" + ip, 60, 60 * MIN)) { const b = await this.body(req); this.visit(b); } return json({ ok: true }); }
       if (path === "/api/otp/send" && m === "POST") return json(await this.otpSend(await this.body(req), ip));
       if (path === "/api/pin/check" && m === "POST") return json(this.pinCheck(await this.body(req), ip));
+      if (path === "/api/pin/forgot" && m === "POST") return json(await this.pinForgot(await this.body(req), ip));
+      if (path === "/api/pin/sms-reset" && m === "POST") return json(await this.pinSmsReset(await this.body(req), ip));
+      if (path === "/api/pin/request" && m === "POST") return json(this.pinRequest(await this.body(req), ip));
       if (path === "/api/pin/login" && m === "POST") return json(await this.pinLogin(await this.body(req), ip));
       if (path === "/api/otp/verify" && m === "POST") return json(await this.otpVerify(await this.body(req), ip));
       const pm = path.match(/^\/api\/photo\/(p_[a-f0-9]{16})$/);
@@ -139,7 +144,9 @@ export class HubCore {
       if (path === "/api/push/unsub" && m === "POST") { const b = await this.body(req); this.sql.exec(`DELETE FROM push_subs WHERE endpoint=? AND uid=?`, String(b.endpoint || ""), uid); return json({ ok: true }); }
       if (path === "/api/push/test" && m === "POST") { this.notify([uid], { title: "GariFix alerts are on", body: "You'll get job updates here, even when the app is closed.", tag: "test" }); return json({ ok: true }); }
       if (path === "/api/report" && m === "POST") { const b = await this.body(req); this.reportCreate(uid, b); return this.done(uid); }
-      if (path === "/api/admin/pin-reset" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); const ph = normPhone(b.phone); const u = ph && this.one(`SELECT id FROM users WHERE phone=?`, ph); if (!u) throw bad("no_user", "No account uses that number."); this.sql.exec(`UPDATE users SET pin=NULL, pin_tries=0, pin_lock=0 WHERE id=?`, u.id); this.sql.exec(`DELETE FROM sessions WHERE uid=?`, u.id); return json({ ok: true }); }
+      if (path === "/api/pin/secret" && m === "POST") { const b = await this.body(req); const u = this.user(uid); const [q, a] = this.sqCheck(b); this.sql.exec(`UPDATE users SET sq=?, sa=? WHERE id=?`, q, await this.saHash(u.phone, a), uid); return this.done(uid); }
+      if (path === "/api/admin/pin-dismiss" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); this.sql.exec(`DELETE FROM pin_reqs WHERE phone=?`, normPhone(b.phone) || ""); return this.done(uid); }
+      if (path === "/api/admin/pin-reset" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); const ph = normPhone(b.phone); const u = ph && this.one(`SELECT id FROM users WHERE phone=?`, ph); if (!u) throw bad("no_user", "No account uses that number."); this.sql.exec(`UPDATE users SET pin=NULL, pin_tries=0, pin_lock=0 WHERE id=?`, u.id); this.sql.exec(`DELETE FROM pin_reqs WHERE phone=?`, ph); this.sql.exec(`DELETE FROM sessions WHERE uid=?`, u.id); return json({ ok: true }); }
       if (path === "/api/admin/report-done" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); this.sql.exec(`UPDATE reports SET done=1 WHERE id=?`, String(b.id || "")); return this.done(uid); }
       return json({ error: "not_found", message: "Not found." }, 404);
     } catch (e) {
@@ -221,8 +228,8 @@ export class HubCore {
     const phone = normPhone(b.phone);
     if (!phone) throw bad("bad_phone", "Enter a Kenyan mobile number, e.g. 712 345 678.");
     if (!this.limit("ip-pinck:" + ip, 60, 60 * MIN)) throw new ApiError(429, "too_many", "Too many tries. Try again later.");
-    const u = this.one(`SELECT pin FROM users WHERE phone=?`, phone);
-    return { ok: true, has: !!(u && u.pin) };
+    const u = this.one(`SELECT pin, sq FROM users WHERE phone=?`, phone);
+    return { ok: true, has: !!(u && u.pin), q: (u && u.pin && u.sq) || "" };
   }
   async pinLogin(b, ip) {
     const phone = normPhone(b.phone); const pin = String(b.pin || "");
@@ -243,13 +250,70 @@ export class HubCore {
     } else {
       if (/^(\d)\1{3}$/.test(pin) || pin === "1234") throw bad("weak_pin", "Choose a PIN that is harder to guess than " + pin + ".");
       if (!u) { u = { id: "u_" + rand(8), phone, created: now }; this.sql.exec(`INSERT INTO users(id,phone,created) VALUES(?,?,?)`, u.id, phone, now); }
-      const salt = rand(8);
-      this.sql.exec(`UPDATE users SET pin=?, pin_tries=0, pin_lock=0 WHERE id=?`, salt + ":" + await sha(salt + ":" + phone + ":" + pin + ":" + pep), u.id);
+      if (b.q || b.a) { const [q, a] = this.sqCheck(b); this.sql.exec(`UPDATE users SET sq=?, sa=? WHERE id=?`, q, await this.saHash(phone, a), u.id); }
+      await this.setPin(u.id, phone, pin);
     }
     const token = rand(24);
     this.sql.exec(`INSERT INTO sessions(th,uid,exp) VALUES(?,?,?)`, await sha(token), u.id, now + SESSION_TTL);
     this.sql.exec(`DELETE FROM sessions WHERE exp<?`, now);
     return { ok: true, token, uid: u.id };
+  }
+  sqCheck(b) {
+    const q = String(b.q || "").trim().slice(0, 80), a = normAns(b.a);
+    if (!q) throw bad("no_question", "Choose a secret question.");
+    if (a.length < 2) throw bad("short_answer", "Type an answer of at least 2 letters.");
+    return [q, a];
+  }
+  async saHash(phone, a) { const salt = rand(8); return salt + ":" + await sha(salt + ":" + phone + ":" + a + ":" + (this.env.CODE_PEPPER || "gf")); }
+  async setPin(id, phone, pin) { const salt = rand(8); this.sql.exec(`UPDATE users SET pin=?, pin_tries=0, pin_lock=0 WHERE id=?`, salt + ":" + await sha(salt + ":" + phone + ":" + pin + ":" + (this.env.CODE_PEPPER || "gf")), id); }
+  async pinForgot(b, ip) {
+    const phone = normPhone(b.phone); const pin = String(b.pin || ""); const a = normAns(b.a);
+    if (!phone) throw bad("bad_phone", "Enter a Kenyan mobile number, e.g. 712 345 678.");
+    if (!this.limit("ip-forgot:" + ip, 20, 60 * MIN)) throw new ApiError(429, "too_many", "Too many tries. Try again later.");
+    const u = this.one(`SELECT * FROM users WHERE phone=?`, phone); const now = Date.now();
+    if (!u || !u.sq || !u.sa) throw bad("no_question", "This account has no secret question. Ask GariFix to reset your PIN.");
+    if (u.sa_lock > now) throw new ApiError(429, "locked", `Too many wrong answers. Try again in ${Math.ceil((u.sa_lock - now) / MIN)} min, or ask GariFix to reset your PIN.`);
+    const [salt] = u.sa.split(":");
+    if (u.sa !== salt + ":" + await sha(salt + ":" + phone + ":" + a + ":" + (this.env.CODE_PEPPER || "gf"))) {
+      const t = (u.sa_tries || 0) + 1;
+      this.sql.exec(`UPDATE users SET sa_tries=?, sa_lock=? WHERE id=?`, t >= 5 ? 0 : t, t >= 5 ? now + 60 * MIN : 0, u.id);
+      throw bad("wrong_answer", t >= 5 ? "Too many wrong answers. Try again in 1 hour, or ask GariFix to reset your PIN." : "That answer is not right.", { triesLeft: Math.max(0, 5 - t) });
+    }
+    if (!/^\d{4}$/.test(pin)) throw bad("bad_pin", "Enter a 4-digit PIN.");
+    if (/^(\d)\1{3}$/.test(pin) || pin === "1234") throw bad("weak_pin", "Choose a PIN that is harder to guess than " + pin + ".");
+    this.sql.exec(`UPDATE users SET sa_tries=0, sa_lock=0 WHERE id=?`, u.id);
+    await this.setPin(u.id, phone, pin);
+    this.sql.exec(`DELETE FROM pin_reqs WHERE phone=?`, phone);
+    this.sql.exec(`DELETE FROM sessions WHERE uid=?`, u.id);
+    const token = rand(24);
+    this.sql.exec(`INSERT INTO sessions(th,uid,exp) VALUES(?,?,?)`, await sha(token), u.id, now + SESSION_TTL);
+    return { ok: true, token, uid: u.id };
+  }
+  async pinSmsReset(b, ip) {
+    const phone = normPhone(b.phone); const code = String(b.code || ""); const pin = String(b.pin || "");
+    if (!phone || !/^\d{4}$/.test(code)) throw bad("bad_code", "Enter the 4-digit code from the SMS.");
+    if (!this.limit("ip-verify:" + ip, 40, 60 * MIN)) throw new ApiError(429, "too_many", "Too many tries. Try again later.");
+    const row = this.one(`SELECT * FROM otps WHERE phone=?`, phone); const now = Date.now();
+    if (!row || row.exp < now) throw bad("expired", "That code has expired. Ask for a new one.");
+    if (row.tries >= 5) throw bad("locked", "Too many wrong tries. Ask for a new code.");
+    if (row.ch !== await sha(phone + ":" + code + ":" + (this.env.CODE_PEPPER || "gf"))) { this.sql.exec(`UPDATE otps SET tries=tries+1 WHERE phone=?`, phone); throw bad("wrong_code", "That code is not right.", { triesLeft: Math.max(0, 4 - row.tries) }); }
+    if (!/^\d{4}$/.test(pin)) throw bad("bad_pin", "Enter a new 4-digit PIN.");
+    if (/^(\d)\1{3}$/.test(pin) || pin === "1234") throw bad("weak_pin", "Choose a PIN that is harder to guess than " + pin + ".");
+    this.sql.exec(`DELETE FROM otps WHERE phone=?`, phone);
+    let u = this.one(`SELECT * FROM users WHERE phone=?`, phone);
+    if (!u) { u = { id: "u_" + rand(8), phone, created: now }; this.sql.exec(`INSERT INTO users(id,phone,created) VALUES(?,?,?)`, u.id, phone, now); }
+    await this.setPin(u.id, phone, pin);
+    this.sql.exec(`DELETE FROM pin_reqs WHERE phone=?`, phone); this.sql.exec(`DELETE FROM sessions WHERE uid=?`, u.id);
+    const token = rand(24);
+    this.sql.exec(`INSERT INTO sessions(th,uid,exp) VALUES(?,?,?)`, await sha(token), u.id, now + SESSION_TTL);
+    return { ok: true, token, uid: u.id };
+  }
+  pinRequest(b, ip) {
+    const phone = normPhone(b.phone);
+    if (!phone) throw bad("bad_phone", "Enter a Kenyan mobile number, e.g. 712 345 678.");
+    if (!this.limit("ip-pinreq:" + ip, 5, 60 * MIN)) throw new ApiError(429, "too_many", "Too many requests. Try again later.");
+    if (this.one(`SELECT id FROM users WHERE phone=?`, phone)) this.sql.exec(`INSERT INTO pin_reqs(phone,created) VALUES(?,?) ON CONFLICT(phone) DO UPDATE SET created=excluded.created`, phone, Date.now());
+    return { ok: true };
   }
   async otpVerify(b, ip) {
     const phone = normPhone(b.phone); const code = String(b.code || "");
@@ -583,7 +647,7 @@ export class HubCore {
     const meRaw = this.profile(uid); const me = meRaw ? { ...meRaw, phone: u ? localFmt(u.phone) : "" } : null;
     const providers = this.q(`SELECT p.uid, p.data, u.phone FROM profiles p JOIN users u ON u.id=p.uid WHERE p.role='provider'`).map(x => ({ ...JSON.parse(x.data), uid: x.uid, phone: localFmt(x.phone) })).map(p => this.viewProvider(p, uid, admin));
     const requests = this.q(`SELECT data FROM requests ORDER BY created DESC LIMIT 400`).map(x => this.viewReq(JSON.parse(x.data), uid, admin));
-    return { uid, admin, me, phone: u ? localFmt(u.phone) : "", providers, requests, ...(admin ? { stats: this.stats() } : {}), at: Date.now() };
+    return { uid, admin, me, phone: u ? localFmt(u.phone) : "", providers, requests, ...(admin ? { stats: this.stats(), pinReqs: this.q(`SELECT phone, created FROM pin_reqs ORDER BY created DESC LIMIT 30`).map(r => ({ phone: localFmt(r.phone), created: r.created })) } : {}), hasSq: !!(u && u.sq), at: Date.now() };
   }
   broadcast() {
     for (const ws of this.sockets.list()) {
