@@ -234,7 +234,8 @@ return{db:db,user:user,assets:assets};
 var mode=null,impl=null;
 var modeP=new Promise(function(res){var done=false;var t=setTimeout(function(){if(!done){done=true;res('demo')}},5000);
  fetch('/api/health',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!done){done=true;clearTimeout(t);res(j&&j.ok?'live':'demo')}}).catch(function(){if(!done){done=true;clearTimeout(t);res('demo')}})});
-window.claude={use:async function(n){if(!impl){mode=await modeP;if(!impl)impl=mode==='live'?makeLive():makeDemo()}return impl[n]||null}};
+var PROD=/workers\.dev$|garifix/i.test(location.hostname);
+window.claude={use:async function(n){if(!impl){mode=await modeP;if(mode!=='live'&&PROD)return null;if(!impl)impl=mode==='live'?makeLive():makeDemo()}return impl[n]||null}};
 })();
 </script>
 <main class="app" id="app">
@@ -285,11 +286,11 @@ const LISTED=[
  {name:"AutoXpress Thika",area:"Thika Town CBD",addr:"Thika branch",services:["tyres","battery","mechanic"],phone:"",src:"https://auto-xpress.co.ke/contact-us",srcName:"AutoXpress branch list"}
 ];
 const MAX_X=15,SUGG=['Car AC repair','Wheel alignment','Diagnostics','Oil change & service','Gearbox','Suspension','Brakes','Exhaust','Windscreen & glass','Car wash','Upholstery','Key programming','Car wiring','Radiator'];
-const SERVICES=[{k:'mechanic',l:'General mechanic',i:'wrench'},{k:'electrical',l:'Auto electrician',i:'bolt'},{k:'battery',l:'Battery',i:'battery'},{k:'tyres',l:'Tyres / puncture',i:'tyre'},{k:'towing',l:'Tow truck',i:'truck'},{k:'mobile',l:'Mobile mechanic',i:'wrench'}];
+const SERVICES=[{k:'mechanic',l:'General mechanic',i:'wrench'},{k:'electrical',l:'Auto electrician',i:'bolt'},{k:'battery',l:'Battery',i:'battery'},{k:'tyres',l:'Tyres / puncture',i:'tyre'},{k:'towing',l:'Tow truck',i:'truck'}];
 const OTHER='Something else';
 const PROBLEMS={mechanic:["Won't start","Overheating","Strange noise","Brakes","Engine warning light","Not sure"],towing:["Accident","Breakdown, can't drive","Stuck in mud or ditch","Not sure"],tyres:["Flat tyre","Puncture repair","Need a new tyre","Not sure"],battery:["Battery dead","Jump-start","New battery","Not sure"],electrical:["Lights not working","Fuses or wiring","Alternator or charging","Not sure"],body:["Dent or scratch","Respray","Windscreen","Not sure"]};
 for(const k in PROBLEMS)PROBLEMS[k].push(OTHER);
-const SL={body:'Body & paint',...Object.fromEntries(SERVICES.map(s=>[s.k,s.l]))};
+const SL={body:'Body & paint',mobile:'Mobile mechanic',...Object.fromEntries(SERVICES.map(s=>[s.k,s.l]))};
 const FLOW=['open','accepted','enroute','arrived','quoted','approved','completed','paid'];
 const STEPL={open:'Finding a fundi',accepted:'Fundi accepted',enroute:'On the way',arrived:'Fundi arrived',quoted:'Quote ready',approved:'Work in progress',completed:'Check and pay',cashpending:'Confirming cash',paid:'Paid · Done',disputed:'Under review',cancelled:'Cancelled'};
 const ENDED=['paid','cancelled'];const EXPIRE=45*60000,STALE=10*60000;
@@ -710,8 +711,7 @@ function vHelp(){const P=S.me?.role==='provider';const L=(P?S.reqs.filter(r=>r.p
  <div class="col" style="gap:10px">
   ${tile(wa(hi+' I need help with: '),'#25D366',WA_SVG,'Chat with us on WhatsApp','Fastest way to reach customer care',1)}
   ${tile('tel:+'+CARE_PHONE,'var(--blue)',ic('phone',20,2.2),'Call customer care','+254 726 354 988',0)}
-  ${tile(`https://wa.me/${CARE2}?text=${encodeURIComponent(hi+' I need help with: ')}`,'#25D366',WA_SVG,'WhatsApp line 2','+254 797 249 347',1)}
-  ${tile('tel:+'+CARE2,'var(--blue)',ic('phone',20,2.2),'Call line 2','+254 797 249 347',0)}
+  <div class="xs mut" style="text-align:center">No answer? Try our other line: <a class="link" href="tel:+${CARE2}">call 0797 249 347</a> or <a class="link" target="_blank" rel="noopener" href="https://wa.me/${CARE2}?text=${encodeURIComponent(hi+' I need help with: ')}">WhatsApp</a></div>
  </div>
  ${L.length?`<div class="row sp" style="margin:24px 4px 10px"><h2 class="h2">Problem with a job?</h2></div><p class="xs mut" style="margin:-4px 4px 10px">Tap a job to send us its details on WhatsApp.</p>
  <div class="col" style="gap:8px">${L.map(r=>`<a class="card row" target="_blank" rel="noopener" href="${wa(`${hi} I have a problem with job ${r.id}: ${SL[r.service]||r.service} · ${r.problem||''} in ${r.area||''} (${STEPL[r.status]||r.status}). Details: `)}" style="gap:12px;text-decoration:none;color:inherit"><div class="ico">${ic((SERVICES.find(x=>x.k===r.service)||{i:'wrench'}).i)}</div><div style="flex:1;min-width:0"><div style="font-weight:600">${esc(SL[r.service]||'Job')} · ${esc(r.problem||'')}</div><div class="xs mut">${esc(r.area||'')} · ${ago(r.updatedAt||r.createdAt)} · ${esc(STEPL[r.status]||r.status)}</div></div><span class="xs" style="color:#128C4A;font-weight:700">Report</span></a>`).join('')}</div>`:''}
@@ -730,7 +730,6 @@ function vAccount(){const m=S.me;return `${headTab('Account')}
  ${m.role==='provider'?(()=>{const st=idvStatus(m);return `<button class="card row" data-a="idv" style="margin-top:10px;gap:12px;border:0;width:100%;text-align:left"><span class="ico">${ic('shield')}</span><span style="flex:1"><span style="display:block;font-weight:700">ID verification</span><span class="xs mut">${esc(st[2])}</span></span><span class="badge b-${st[0]}">${st[1]}</span></button>`})():''}
  ${window.GF_LIVE&&!GF_LIVE.hasSq()?`<form id="fSqSet" class="card col" style="margin-top:10px;gap:8px;box-shadow:inset 0 0 0 1.5px var(--blue)"><div style="font-weight:700">${ic('shield',16,2.4)} Add a secret question</div><div class="xs mut">So you can reset your PIN yourself if you forget it.</div>${sqSel('sqQ2')}<input id="sqA2" class="in" autocomplete="off" placeholder="Your answer"><button class="btn sm" type="submit">Save</button></form>`:''}
  ${waCard('Join our feedback group','Share ideas, report problems and get GariFix news on WhatsApp')}
- ${invCard()}
  ${S.owner?`<button class="link xs" data-a="tab" data-v="admin" style="display:block;margin:14px auto 0;color:var(--mut)">Owner tools</button>`:''}
  <div class="col" style="margin-top:14px">${m.role==='provider'?`<button class="btn" data-a="prof" data-v="${esc(S.uid)}">${ic('camera',18,2.2)} My profile · shop & work photos (${(m.photos||[]).length}/${MAX_PH})</button>`:''}<button class="btn ghost" data-a="edit">Edit profile</button>
  <button class="btn ghost" data-a="switch">${m.role==='provider'?'Switch to client (need car help)':'Switch to fundi (offer services)'}</button>
@@ -769,7 +768,7 @@ function vAdmin(){const all=S.reqs;return `${headTab('Admin',6)}<p class="sm mut
  ${p.idv&&p.idv.status==='pending'?`<div class="card col" style="gap:8px;margin-top:-4px;box-shadow:inset 0 0 0 2px var(--blue)"><div class="sm"><b>ID waiting for review</b> · Name on ID: ${esc(p.idv.idName||'')}${p.plate?` · Plate ${esc(p.plate)}`:''}</div>
   ${S.idvRev&&S.idvRev.uid===p.id?(S.idvRev.loading?'<div class="sm mut">Loading photos…</div>':`<div class="grid2"><div class="ph"><img src="${S.idvRev.front}" alt="ID front"></div><div class="ph"><img src="${S.idvRev.selfie}" alt="Selfie with ID"></div></div><div class="xs mut">Check: same face, name matches the profile and M-Pesa name, ID looks genuine.</div><div class="row" style="gap:8px"><button class="btn sm" data-a="verify" data-v="${esc(p.id)}" style="flex:1">Approve</button></div><input id="rejNote" class="in" placeholder="Reason if rejecting, e.g. photo blurry"><button class="btn ghost sm" data-a="idvReject" data-v="${esc(p.id)}" style="box-shadow:inset 0 0 0 1.5px var(--line)">Reject and ask again</button>`):`<button class="chip" data-a="idvView" data-v="${esc(p.id)}">View ID photos</button>`}</div>`:''}
  ${(p.reports||[]).filter(x=>!x.done).map(x=>`<div class="card col" style="gap:4px;margin-top:-4px;box-shadow:inset 0 0 0 1.5px var(--warn,#C0392B)"><div class="sm"><b>Report: ${esc(x.reason)}</b> · ${ago(x.created)}${x.job?` · job ${esc(x.job)}`:''}</div>${x.note?`<div class="sm">${esc(x.note)}</div>`:''}<button class="chip" data-a="repDone" data-v="${esc(x.id)}">Mark reviewed</button></div>`).join('')}`).join('')}</div>`:`<div class="card sm mut">No fundis yet.</div>`}`}
-function vOffline(){return `<div class="col" style="min-height:70dvh;justify-content:center;text-align:center;align-items:center">${logo(170)}<h1 class="h2">Can't load GariFix right now</h1><p class="sm mut" style="max-width:320px">Open this link while signed in to Claude to use the live app. If you just opened it, wait a moment and check your connection.</p></div>`}
+function vOffline(){return `<div class="col" style="min-height:70dvh;justify-content:center;text-align:center;align-items:center">${logo(170)}<h1 class="h2">Can't load GariFix right now</h1><p class="sm mut" style="max-width:320px">Check your internet connection, then try again.</p><button class="btn" onclick="location.reload()" style="margin-top:12px;min-width:200px">Try again</button></div>`}
 
 const GEO={ok:!!(window.L&&navigator.geolocation&&window.isSecureContext),watch:null,lastShare:null};
 function startMyLoc(){if(!GEO.ok||GEO.watch!==null)return;
@@ -1028,7 +1027,6 @@ document.addEventListener('change',e=>{const t=e.target;if(t.dataset.h&&S.form.h
 document.addEventListener('submit',async e=>{e.preventDefault();const id=e.target.id;
  if(id==='fPhone'){const d=S.phone.replace(/\D/g,'').replace(/^254/,'').replace(/^0/,'');if(!/^[17]\d{8}$/.test(d)){toast('Enter a Kenyan mobile number, e.g. 712 345 678');return}S.phone=d.replace(/(\d{3})(\d{3})(\d{3})/,'$1 $2 $3');
   if(window.GF_LIVE&&!S.uid){if(S.pending)return;S.pending=true;render();try{const j=await GF_LIVE.pinCheck('0'+d);S.pinNew=!j.has;S.pinQ=j.q||'';S.rsSent=false;S.rsCode=false;S.pin2='';S.sqDone=false;S.pin1='';S.code='';S.pending=false;go('code')}catch(e){S.pending=false;render();toast(e.message||'Could not continue. Check your internet.')}return}
-  if(false){try{const j=await GF_LIVE.sendCode('0'+d);S.resendAt=Date.now()+(j.resendIn||60)*1000;S.code='';S.pending=false;go('code');startOtp();tickResend();if(j.open){S.code=String(j.open);const c=$('#cd');if(c)c.value=S.code;setTimeout(()=>{const fm=$('#fCode');fm&&fm.requestSubmit&&fm.requestSubmit()},400)}}catch(e){S.pending=false;render();toast((e.message||'Could not send the code.')+(e.retryIn?` Try again in ${e.retryIn}s.`:''))}return}
   S.pinNew=!(S.demoPin||{})[d];S.pin1='';S.code='';go('code')}
  if(id==='fCode'){if(S.code.length!==4){toast('Enter the 4-digit code');return}S.signedOut=false;
   if(!window.GF_LIVE&&!S.pinNew&&(S.demoPin||{})[S.phone.replace(/\D/g,'')]!==S.code){S.code='';render();toast('That PIN is not right.');return}
@@ -1102,7 +1100,7 @@ setInterval(()=>{shareLoc(false);if(S.me&&['job','pjob','main'].includes(S.view)
 <style>.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:30;width:min(408px,calc(100% - 32px));background:#0E1116;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 24px rgba(11,26,94,.35);font:600 14px Inter,system-ui,sans-serif}.updbar button{margin-left:auto;border:0;border-radius:14px;background:#F46A25;color:#fff;font:700 14px Inter,system-ui,sans-serif;height:40px;padding:0 16px}</style>
 <script>
 /* Keeps the installed app up to date: checks for a new version when the app is opened or brought back, and every few minutes. */
-(function(){var BUILD="b96b0e9375cf",shown=false;
+(function(){var BUILD="921cf7bf0f77",shown=false;
 function busy(){var a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
 function apply(){try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()})}catch(e){}location.reload()}
 function offer(){if(shown)return;shown=true;var d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');d.innerHTML='<span>A new version of GariFix is ready.</span><button type="button">Update</button>';d.querySelector('button').onclick=apply;document.body.appendChild(d)}
