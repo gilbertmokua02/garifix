@@ -131,7 +131,8 @@ export class HubCore {
 
       if (path === "/api/sync" && m === "GET") return json({ sync: this.payload(uid) });
       if (path === "/api/logout" && m === "POST") { const h = req.headers.get("authorization") || ""; const tok = h.slice(7).trim(); this.sql.exec(`DELETE FROM sessions WHERE th=?`, await sha(tok)); return json({ ok: true }); }
-      if (path === "/api/profile" && m === "POST") { const b = await this.body(req); this.profileSave(uid, b.data, b.mode === "set"); return this.done(uid); }
+      if (path === "/api/profile" && m === "POST") { const b = await this.body(req); const was = (this.profile(uid) || {}).role; this.profileSave(uid, b.data, b.mode === "set"); const p = this.profile(uid) || {}; if (p.role === "provider" && was !== "provider") this.notify(this.adminUids(), { title: "New fundi joined", body: `${p.name || "A fundi"} signed up as a fundi. They still need to send their ID.`, tag: "newfundi" }); return this.done(uid); }
+      if (path === "/api/admin/add-fundi" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); this.addFundi(b); return this.done(uid); }
       if (path === "/api/admin/verify" && m === "POST") { const b = await this.body(req); this.adminVerify(uid, b); return this.done(uid); }
       if (path === "/api/requests" && m === "POST") { const b = await this.body(req); const id = this.reqCreate(uid, b.data); return this.done(uid, { id }); }
       const rm = path.match(/^\/api\/requests\/(r_[a-f0-9]{16})$/);
@@ -308,11 +309,24 @@ export class HubCore {
     this.sql.exec(`INSERT INTO sessions(th,uid,exp) VALUES(?,?,?)`, await sha(token), u.id, now + SESSION_TTL);
     return { ok: true, token, uid: u.id };
   }
+  adminUids() { const ph = String(this.env.ADMIN_PHONES || "").split(/[\s,]+/).map(normPhone).filter(Boolean); return ph.length ? this.q(`SELECT id FROM users WHERE phone IN (${ph.map(() => "?").join(",")})`, ...ph).map(r => r.id) : []; }
+  addFundi(b) {
+    const phone = normPhone(b.phone); if (!phone) throw bad("bad_phone", "Enter the fundi's Kenyan mobile number.");
+    let u = this.one(`SELECT * FROM users WHERE phone=?`, phone); const now = Date.now();
+    if (u) { const p = this.profile(u.id); if (p && p.role === "provider") throw bad("exists", "That number already has a fundi account."); }
+    else { u = { id: "u_" + rand(8), phone, created: now }; this.sql.exec(`INSERT INTO users(id,phone,created) VALUES(?,?,?)`, u.id, phone, now); }
+    this.profileSave(u.id, { role: "provider", name: b.name, services: b.services, areas: b.areas, workshop: b.workshop || "", extra: b.extra || [], callout: b.callout || 0, online: false }, true);
+    const p = this.profile(u.id);
+    if (!(p.services || []).length && !(p.extra || []).length) throw bad("incomplete", "Choose at least one service.");
+    if (b.verified) { p.verified = true; p.idv = { status: "verified", at: now, note: "Checked in person by GariFix" }; }
+    p.addedBy = "admin"; this.saveProfile(u.id, p);
+    return u.id;
+  }
   pinRequest(b, ip) {
     const phone = normPhone(b.phone);
     if (!phone) throw bad("bad_phone", "Enter a Kenyan mobile number, e.g. 712 345 678.");
     if (!this.limit("ip-pinreq:" + ip, 5, 60 * MIN)) throw new ApiError(429, "too_many", "Too many requests. Try again later.");
-    if (this.one(`SELECT id FROM users WHERE phone=?`, phone)) this.sql.exec(`INSERT INTO pin_reqs(phone,created) VALUES(?,?) ON CONFLICT(phone) DO UPDATE SET created=excluded.created`, phone, Date.now());
+    if (this.one(`SELECT id FROM users WHERE phone=?`, phone)) { this.sql.exec(`INSERT INTO pin_reqs(phone,created) VALUES(?,?) ON CONFLICT(phone) DO UPDATE SET created=excluded.created`, phone, Date.now()); this.notify(this.adminUids(), { title: "PIN reset request", body: `0${phone.slice(3)} forgot their PIN. Call them, then reset it in Owner tools.`, tag: "pinreq" }); }
     return { ok: true };
   }
   async otpVerify(b, ip) {
@@ -467,6 +481,7 @@ export class HubCore {
     for (const id of [old.idPhoto, old.selfie]) if (id && id !== b.idPhoto && id !== b.selfie) this.sql.exec(`DELETE FROM photos WHERE id=? AND uid=?`, id, uid);
     p.idv = { status: "pending", idPhoto: b.idPhoto, selfie: b.selfie, idName, at: Date.now(), note: "" };
     this.saveProfile(uid, p);
+    this.notify(this.adminUids(), { title: "Fundi ID to check", body: `${p.name || "A fundi"} sent their ID. Open Owner tools to verify them.`, tag: "idv" });
   }
   reportCreate(uid, b) {
     const pid = String(b.pid || ""); const p = this.profile(pid); if (!p || p.role !== "provider" || pid === uid) throw bad("not_found", "Fundi not found.");
