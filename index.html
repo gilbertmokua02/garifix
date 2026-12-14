@@ -143,7 +143,7 @@ function query(col,filters,ob,lim){filters=filters||[];
   doc:function(id){return docRef(col+'/'+(id||uidgen()))},add:async function(v){var r=docRef(col+'/'+uidgen());await r.set(v);return r}}}
 var db={doc:docRef,collection:function(c){return query(c)}};
 var assets={upload:async function(blob){var url=await new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=rej;r.readAsDataURL(blob)});return{id:url,url:url,sizeBytes:blob.size,contentType:blob.type}},delete:async function(){},list:async function(){return{assets:[]}}};
-var user={id:async function(){return uid},isOwner:async function(){return true},can:async function(){return true},canEdit:async function(){return true}};
+var user={id:async function(){return uid},isOwner:async function(){return false},can:async function(){return true},canEdit:async function(){return true}};
 window.GF_DEMO={uid:uid,switchUser:function(){localStorage.setItem(UK,uid==='demo-a'?'demo-b':'demo-a');location.reload()},reset:function(){localStorage.removeItem(K);localStorage.removeItem(UK);location.reload()}};
 return{db:db,user:user,assets:assets};
 }
@@ -785,7 +785,7 @@ function render(){
  if(v==='boot')return;
  if(v==='offline')h=vOffline();else if(v==='onboard')h=vOnboard();else if(v==='phone')h=vPhone();else if(v==='role')h=vRole();else if(v==='code')h=vCode();else if(v==='setup')h=vSetup();
  else if(v==='request')h=vRequest();else if(v==='fprofile')h=vProfile();else if(v==='help')h=vHelp();else if(v==='idv')h=vIdv();else if(v==='guide')h=vGuide();else if(v==='job')h=vJob();else if(v==='pjob')h=vPJob();
- else if(v==='main'){const t=S.tab;h=t==='admin'?vAdmin():t==='account'?vAccount():S.me.role==='provider'?(t==='earn'?vEarn():vJobs()):(t==='activity'?vActivity():t==='fundis'?vFundis():vHome())}
+ else if(v==='main'){const t=S.tab;h=t==='admin'&&S.owner?vAdmin():t==='account'?vAccount():S.me.role==='provider'?(t==='earn'?vEarn():vJobs()):(t==='activity'?vActivity():t==='fundis'?vFundis():vHome())}
  document.body.classList.toggle('blue',['onboard','boot'].includes(v));
  $('#app').innerHTML=h;
  try{mountMap()}catch(e){}
@@ -1023,8 +1023,8 @@ function subscribeAll(t0,timer){ let first=true;return new Promise(resolve=>{
  db.doc('profiles/'+S.uid).onSnapshot(s=>{if(timer)clearTimeout(timer);S.me=s.exists?s.data():null;if(window.GF_LIVE)S.owner=GF_LIVE.isAdmin();
   if(S.view==='boot'){const wait=1600-(Date.now()-t0);if(wait>0){setTimeout(()=>{if(S.view==='boot'){S.view=S.me?'main':'onboard';S._live=false;render()}},wait)}else S.view=S.me?'main':'onboard';}
   if(S.me&&!S.tab)S.tab=S.me.role==='provider'?'jobs':'home';
-  if(S.me&&S.view==='main'&&S.me.role==='provider'&&!['jobs','earn','account','admin'].includes(S.tab))S.tab='jobs';
-  if(S.me&&S.view==='main'&&S.me.role==='customer'&&!['home','activity','account','admin'].includes(S.tab))S.tab='home';
+  if(S.me&&S.view==='main'&&S.me.role==='provider'&&!['jobs','earn','account',...(S.owner?['admin']:[])].includes(S.tab))S.tab='jobs';
+  if(S.me&&S.view==='main'&&S.me.role==='customer'&&!['home','activity','account','fundis',...(S.owner?['admin']:[])].includes(S.tab))S.tab='home';
   S._live=true;render();if(first){first=false;resolve()}},e=>{if(timer)clearTimeout(timer);S.view='offline';render();if(first){first=false;resolve()}});
  db.collection('requests').orderBy('createdAt','desc').limit(300).onSnapshot(s=>{
   const L=s.docs.map(d=>({id:d.id,...d.data()}));
@@ -1048,7 +1048,7 @@ setInterval(()=>{shareLoc(false);if(S.me&&['job','pjob','main'].includes(S.view)
 <style>.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:30;width:min(408px,calc(100% - 32px));background:#0E1116;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 24px rgba(11,26,94,.35);font:600 14px Inter,system-ui,sans-serif}.updbar button{margin-left:auto;border:0;border-radius:14px;background:#F46A25;color:#fff;font:700 14px Inter,system-ui,sans-serif;height:40px;padding:0 16px}</style>
 <script>
 /* Keeps the installed app up to date: checks for a new version when the app is opened or brought back, and every few minutes. */
-(function(){var BUILD="ce1ba34c5c10",shown=false;
+(function(){var BUILD="8d23e22cdb34",shown=false;
 function busy(){var a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
 function apply(){try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()})}catch(e){}location.reload()}
 function offer(){if(shown)return;shown=true;var d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');d.innerHTML='<span>A new version of GariFix is ready.</span><button type="button">Update</button>';d.querySelector('button').onclick=apply;document.body.appendChild(d)}
