@@ -699,6 +699,7 @@ function vAccount(){const m=S.me;return `${headTab('Account')}
  ${m.role==='provider'?(()=>{const st=idvStatus(m);return `<button class="card row" data-a="idv" style="margin-top:10px;gap:12px;border:0;width:100%;text-align:left"><span class="ico">${ic('shield')}</span><span style="flex:1"><span style="display:block;font-weight:700">ID verification</span><span class="xs mut">${esc(st[2])}</span></span><span class="badge b-${st[0]}">${st[1]}</span></button>`})():''}
  ${waCard('Join our feedback group','Share ideas, report problems and get GariFix news on WhatsApp')}
  ${invCard()}
+ ${S.owner?`<button class="link xs" data-a="tab" data-v="admin" style="display:block;margin:14px auto 0;color:var(--mut)">Owner tools</button>`:''}
  <div class="col" style="margin-top:14px">${m.role==='provider'?`<button class="btn" data-a="prof" data-v="${esc(S.uid)}">${ic('camera',18,2.2)} My profile · shop & work photos (${(m.photos||[]).length}/${MAX_PH})</button>`:''}<button class="btn ghost" data-a="edit">Edit profile</button>
  <button class="btn ghost" data-a="switch">${m.role==='provider'?'Switch to client (need car help)':'Switch to fundi (offer services)'}</button>
  ${LIVE()&&(PUSH_OK()||IOS)?`<button class="btn ghost" data-a="${S.pushOn?'pushOff':'pushOn'}">${ic('bolt',18,2.2)} ${S.pushOn?'Job alerts are on · Turn off':'Turn on job alerts'}</button>`:''}
@@ -778,7 +779,7 @@ function drawMap(key,fit){
  }
  if(fit){if(pts.length>1)MAP.fitBounds(L.latLngBounds(pts).pad(.25),{maxZoom:16});else if(pts.length===1)MAP.setView(pts[0],15);else MAP.setView(me||CBD,13)}
 }
-function navHtml(){const P=S.me.role==='provider';const tabs=P?[['jobs','Jobs','list'],['earn','Earnings','coins'],['account','Account','user']]:[['home','Home','home'],['fundis','Fundis','users'],['activity','Activity','clock'],['account','Account','user']];if(S.owner)tabs.push(['admin','Admin','shield']);
+function navHtml(){const P=S.me.role==='provider';const tabs=P?[['jobs','Jobs','list'],['earn','Earnings','coins'],['account','Account','user']]:[['home','Home','home'],['fundis','Fundis','users'],['activity','Activity','clock'],['account','Account','user']];
  return tabs.map(([k,l,i])=>`<button data-a="tab" data-v="${k}" ${S.tab===k?'aria-current="page"':`aria-label="${l}"`}>${ic(i,22)}${S.tab===k?l:''}</button>`).join('')}
 
 let deferred=false;
@@ -1052,7 +1053,7 @@ setInterval(()=>{shareLoc(false);if(S.me&&['job','pjob','main'].includes(S.view)
 <style>.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:30;width:min(408px,calc(100% - 32px));background:#0E1116;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 24px rgba(11,26,94,.35);font:600 14px Inter,system-ui,sans-serif}.updbar button{margin-left:auto;border:0;border-radius:14px;background:#F46A25;color:#fff;font:700 14px Inter,system-ui,sans-serif;height:40px;padding:0 16px}</style>
 <script>
 /* Keeps the installed app up to date: checks for a new version when the app is opened or brought back, and every few minutes. */
-(function(){var BUILD="5d492118ab7a",shown=false;
+(function(){var BUILD="15640c390614",shown=false;
 function busy(){var a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
 function apply(){try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()})}catch(e){}location.reload()}
 function offer(){if(shown)return;shown=true;var d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');d.innerHTML='<span>A new version of GariFix is ready.</span><button type="button">Update</button>';d.querySelector('button').onclick=apply;document.body.appendChild(d)}
