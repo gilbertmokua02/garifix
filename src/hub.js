@@ -73,7 +73,7 @@ export class HubCore {
     this.sql.exec(`CREATE INDEX IF NOT EXISTS req_created ON requests(created)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS photos(id TEXT PRIMARY KEY, uid TEXT NOT NULL, type TEXT NOT NULL, b64 TEXT NOT NULL, created INTEGER NOT NULL)`);
     try { this.sql.exec(`ALTER TABLE photos ADD COLUMN private INTEGER NOT NULL DEFAULT 0`); } catch (e) { /* column exists */ }
-    for (const c of ["pin TEXT", "pin_tries INTEGER NOT NULL DEFAULT 0", "pin_lock INTEGER NOT NULL DEFAULT 0", "sq TEXT", "sa TEXT", "sa_tries INTEGER NOT NULL DEFAULT 0", "sa_lock INTEGER NOT NULL DEFAULT 0"]) { try { this.sql.exec(`ALTER TABLE users ADD COLUMN ${c}`); } catch (e) { /* exists */ } }
+    for (const c of ["pin TEXT", "pin_tries INTEGER NOT NULL DEFAULT 0", "pin_lock INTEGER NOT NULL DEFAULT 0", "sq TEXT", "sa TEXT", "sa_tries INTEGER NOT NULL DEFAULT 0", "sa_lock INTEGER NOT NULL DEFAULT 0", "pin_open INTEGER NOT NULL DEFAULT 0"]) { try { this.sql.exec(`ALTER TABLE users ADD COLUMN ${c}`); } catch (e) { /* exists */ } }
     this.sql.exec(`CREATE TABLE IF NOT EXISTS visits(day TEXT NOT NULL, kind TEXT NOT NULL, vid TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(day, kind, vid))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS go_hits(day TEXT NOT NULL, src TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(day, src))`);
@@ -161,7 +161,7 @@ export class HubCore {
       if (path === "/api/report" && m === "POST") { const b = await this.body(req); this.reportCreate(uid, b); return this.done(uid); }
       if (path === "/api/pin/secret" && m === "POST") { const b = await this.body(req); const u = this.user(uid); const [q, a] = this.sqCheck(b); this.sql.exec(`UPDATE users SET sq=?, sa=? WHERE id=?`, q, await this.saHash(u.phone, a), uid); return this.done(uid); }
       if (path === "/api/admin/pin-dismiss" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); this.sql.exec(`DELETE FROM pin_reqs WHERE phone=?`, normPhone(b.phone) || ""); return this.done(uid); }
-      if (path === "/api/admin/pin-reset" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); const ph = normPhone(b.phone); const u = ph && this.one(`SELECT id FROM users WHERE phone=?`, ph); if (!u) throw bad("no_user", "No account uses that number."); this.sql.exec(`UPDATE users SET pin=NULL, pin_tries=0, pin_lock=0 WHERE id=?`, u.id); this.sql.exec(`DELETE FROM pin_reqs WHERE phone=?`, ph); this.sql.exec(`DELETE FROM sessions WHERE uid=?`, u.id); return json({ ok: true }); }
+      if (path === "/api/admin/pin-reset" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); const ph = normPhone(b.phone); const u = ph && this.one(`SELECT id FROM users WHERE phone=?`, ph); if (!u) throw bad("no_user", "No account uses that number."); this.sql.exec(`UPDATE users SET pin=NULL, pin_tries=0, pin_lock=0, pin_open=1 WHERE id=?`, u.id); this.sql.exec(`DELETE FROM pin_reqs WHERE phone=?`, ph); this.sql.exec(`DELETE FROM sessions WHERE uid=?`, u.id); return json({ ok: true }); }
       if (path === "/api/admin/report-done" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); this.sql.exec(`UPDATE reports SET done=1 WHERE id=?`, String(b.id || "")); return this.done(uid); }
       return json({ error: "not_found", message: "Not found." }, 404);
     } catch (e) {
@@ -242,8 +242,8 @@ export class HubCore {
     const phone = normPhone(b.phone);
     if (!phone) throw bad("bad_phone", "Enter a Kenyan mobile number, e.g. 712 345 678.");
     if (!this.limit("ip-pinck:" + ip, 60, 60 * MIN)) throw new ApiError(429, "too_many", "Too many tries. Try again later.");
-    const u = this.one(`SELECT pin, sq FROM users WHERE phone=?`, phone);
-    return { ok: true, has: !!(u && u.pin), q: (u && u.pin && u.sq) || "" };
+    const u = this.one(`SELECT id, pin, sq, pin_open FROM users WHERE phone=?`, phone);
+    return { ok: true, has: !!(u && u.pin), q: (u && u.pin && u.sq) || "", locked: !!(u && this.pinLocked(u, phone)) };
   }
   async pinLogin(b, ip) {
     const phone = normPhone(b.phone); const pin = String(b.pin || "");
@@ -262,6 +262,7 @@ export class HubCore {
       }
       this.sql.exec(`UPDATE users SET pin_tries=0, pin_lock=0 WHERE id=?`, u.id);
     } else {
+      if (u && this.pinLocked(u, phone)) throw new ApiError(403, "pin_setup_needed", "This number already has a GariFix account from before PINs. Ask GariFix customer care to set up your PIN.");
       if (/^(\d)\1{3}$/.test(pin) || pin === "1234") throw bad("weak_pin", "Choose a PIN that is harder to guess than " + pin + ".");
       if (!u) { u = { id: "u_" + rand(8), phone, created: now }; this.sql.exec(`INSERT INTO users(id,phone,created) VALUES(?,?,?)`, u.id, phone, now); }
       if (b.q || b.a) { const [q, a] = this.sqCheck(b); this.sql.exec(`UPDATE users SET sq=?, sa=? WHERE id=?`, q, await this.saHash(phone, a), u.id); }
@@ -279,7 +280,8 @@ export class HubCore {
     return [q, a];
   }
   async saHash(phone, a) { const salt = rand(8); return salt + ":" + await sha(salt + ":" + phone + ":" + a + ":" + (this.env.CODE_PEPPER || "gf")); }
-  async setPin(id, phone, pin) { const salt = rand(8); this.sql.exec(`UPDATE users SET pin=?, pin_tries=0, pin_lock=0 WHERE id=?`, salt + ":" + await sha(salt + ":" + phone + ":" + pin + ":" + (this.env.CODE_PEPPER || "gf")), id); }
+  pinLocked(u, phone) { if (u.pin || u.pin_open) return false; if (String(this.env.ADMIN_PHONES || "").split(/[\s,]+/).map(normPhone).includes(phone)) return false; return !!this.profile(u.id); }
+  async setPin(id, phone, pin) { const salt = rand(8); this.sql.exec(`UPDATE users SET pin=?, pin_tries=0, pin_lock=0, pin_open=0 WHERE id=?`, salt + ":" + await sha(salt + ":" + phone + ":" + pin + ":" + (this.env.CODE_PEPPER || "gf")), id); }
   async pinForgot(b, ip) {
     const phone = normPhone(b.phone); const pin = String(b.pin || ""); const a = normAns(b.a);
     if (!phone) throw bad("bad_phone", "Enter a Kenyan mobile number, e.g. 712 345 678.");
@@ -327,7 +329,7 @@ export class HubCore {
     const phone = normPhone(b.phone); if (!phone) throw bad("bad_phone", "Enter the fundi's Kenyan mobile number.");
     let u = this.one(`SELECT * FROM users WHERE phone=?`, phone); const now = Date.now();
     if (u) { const p = this.profile(u.id); if (p && p.role === "provider") throw bad("exists", "That number already has a fundi account."); }
-    else { u = { id: "u_" + rand(8), phone, created: now }; this.sql.exec(`INSERT INTO users(id,phone,created) VALUES(?,?,?)`, u.id, phone, now); }
+    else { u = { id: "u_" + rand(8), phone, created: now }; this.sql.exec(`INSERT INTO users(id,phone,created,pin_open) VALUES(?,?,?,1)`, u.id, phone, now); }
     this.profileSave(u.id, { role: "provider", name: b.name, services: b.services, areas: b.areas, workshop: b.workshop || "", extra: b.extra || [], callout: b.callout || 0, online: false }, true);
     const p = this.profile(u.id);
     if (!(p.services || []).length && !(p.extra || []).length) throw bad("incomplete", "Choose at least one service.");
@@ -339,7 +341,7 @@ export class HubCore {
     const phone = normPhone(b.phone); if (!phone) throw bad("bad_phone", "Enter the shop's Kenyan mobile number.");
     let u = this.one(`SELECT * FROM users WHERE phone=?`, phone); const now = Date.now();
     if (u) { const p = this.profile(u.id); if (p && p.role) throw bad("exists", "That number already has a GariFix account."); }
-    else { u = { id: "u_" + rand(8), phone, created: now }; this.sql.exec(`INSERT INTO users(id,phone,created) VALUES(?,?,?)`, u.id, phone, now); }
+    else { u = { id: "u_" + rand(8), phone, created: now }; this.sql.exec(`INSERT INTO users(id,phone,created,pin_open) VALUES(?,?,?,1)`, u.id, phone, now); }
     this.profileSave(u.id, { role: "shop", name: b.name, shopTypes: b.shopTypes, areas: b.areas, workshop: b.workshop || "", bio: b.bio || "" }, true);
     const p = this.profile(u.id); if (b.verified) p.verified = true; p.addedBy = "admin"; this.saveProfile(u.id, p);
     return u.id;
@@ -710,7 +712,10 @@ export class HubCore {
       if (!items.length) throw bad("bad_quote", "Add at least one item with an amount.");
       patch = { status: "quoted", quote: { items, total: items.reduce((s, x) => s + x.a, 0), note: longStr(d.quote.note, 300) } };
     } else if (st === "approved") {
-      if (!(isC && r.status === "quoted")) throw nope(); patch = { status: "approved" };
+      if (isP && r.kind === "quote" && r.status === "accepted" && r.agreed) {
+        const lo = r.agreed.price, hi = r.agreed.priceTo || r.agreed.price; const total = intIn(d.total, lo, hi) || lo;
+        patch = { status: "approved", startedAt: now, quote: { items: [{ l: str(r.problem, 60) || "Agreed work", a: total }], total, note: r.agreed.note || "" } };
+      } else { if (!(isC && r.status === "quoted")) throw nope(); patch = { status: "approved" }; }
     } else if (st === "completed") {
       if (isP && r.status === "approved") patch = { status: "completed" };
       else if (isC && ["arrived", "quoted"].includes(r.status)) {

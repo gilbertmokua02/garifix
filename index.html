@@ -144,7 +144,7 @@ function query(col,filters,ob,lim){filters=filters||[];
   doc:function(id){return docRef(col+'/'+(id||uidgen()))},add:async function(v){var r=docRef(col+'/'+uidgen());await r.set(v);return r}}}
 var db={doc:docRef,collection:function(c){return query(c)}};
 var assets={upload:async function(blob){var url=await new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=rej;r.readAsDataURL(blob)});return{id:url,url:url,sizeBytes:blob.size,contentType:blob.type}},delete:async function(){},list:async function(){return{assets:[]}}};
-var user={id:async function(){return uid},isOwner:async function(){return false},can:async function(){return true},canEdit:async function(){return true}};
+var user={id:async function(){return uid},isOwner:async function(){try{return sessionStorage.getItem('gf-demo-admin')==='1'}catch(e){return false}},can:async function(){return true},canEdit:async function(){return true}};
 window.GF_DEMO={uid:uid,switchUser:function(){sessionStorage.setItem(UK,uid==='demo-a'?'demo-b':'demo-a');location.reload()},reset:function(){localStorage.removeItem(K);sessionStorage.removeItem(UK);location.reload()}};
 return{db:db,user:user,assets:assets};
 }
@@ -391,7 +391,7 @@ function vReset(){const care=`https://wa.me/${CARE_PHONE}?text=${encodeURICompon
  <label class="f" for="rsP2">Type the new PIN again</label><input id="rsP2" class="in" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" placeholder="••••" style="font-size:22px;letter-spacing:.5em;text-align:center">
  <button class="btn" style="margin-top:14px" type="submit" ${S.pending?'disabled':''}>${S.pending?'Checking…':'Reset PIN'}</button></form>
  <div class="xs mut" style="margin:18px 4px 0">Can't remember the answer?</div>${req}`
- :`<div class="xs mut" style="margin:0 4px">Ask GariFix to reset it. We will call you to confirm it's you.</div>${req}`}`}
+ :`<div class="${S.claim?'card sm':'xs mut'}" style="margin:0 4px">${S.claim?'This number already has a GariFix account from before we started using PINs. To keep it safe, GariFix needs to confirm it is you. Tap below and we will call you, then you can create your PIN.':'Ask GariFix to reset it. We will call you to confirm it\'s you.'}</div>${req}`}`}
 function vCode(){return vPin();const left=Math.max(0,Math.ceil(((S.resendAt||0)-Date.now())/1000));return `${head('Enter the code','toPhone')}<p class="mut" style="margin:10px 0 4px">Sent by SMS to <b style="color:var(--ink)">+254 ${esc(S.phone)}</b></p>
  <button class="link" data-a="toPhone" style="padding:4px 0;min-height:36px">Wrong number? Change it</button>
  <form id="fCode" class="col"><label class="f" for="cd">4-digit code</label><input id="cd" class="in" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="••••" style="font-size:26px;letter-spacing:.5em;text-align:center" value="${esc(S.code)}">
@@ -535,7 +535,7 @@ function reqPhotoForm(s){return `<div><span class="f">Photo of the problem (opti
 const qAmt=q=>'KSh '+Number(q.price).toLocaleString('en-KE')+(q.priceTo?'–'+Number(q.priceTo).toLocaleString('en-KE'):'');
 function vQuoteReq(){const s=S.sel;s.items=s.items||[];const sv=SERVICES.find(x=>x.k===s.service);
  return `${head(sv?sv.l:'Get quotes','toMain','Get quotes')}<p class="mut" style="margin:6px 0 16px">Tell fundis what you want. They send you prices, and you pick the best one. Nothing to pay now.</p>
- <form id="fQuote" class="col">
+ <form id="fQReq" class="col">
  <div><span class="f">Service</span><div class="chips">${SERVICES.map(x=>`<button type="button" class="chip" data-a="selSvc" data-v="${x.k}" aria-pressed="${s.service===x.k}">${x.l}</button>`).join('')}</div></div>
  <div><span class="f">What do you want done? <span class="xs mut" style="font-weight:500">(choose one or more)</span></span><div class="chips">${PROBLEMS[s.service].map(p=>`<button type="button" class="chip" data-a="qItem" data-v="${esc(p)}" aria-pressed="${s.items.includes(p)}">${esc(p)}</button>`).join('')}</div>
  <input id="qOther" class="in" data-s="other" value="${esc(s.other||'')}" placeholder="Something else? Describe it" maxlength="50" style="margin-top:10px"></div>
@@ -663,7 +663,13 @@ function jobCard(r,isNew){return `<div class="card col" id="job-${esc(r.id)}" st
 function vPJob(){
  const r=S.reqs.find(x=>x.id===S.jobId);if(!r||r.pid!==S.uid)return `${head('Job','toMain')}<p class="mut">This job is no longer yours.</p>`;
  let act='';const fee=+S.me.callout||0;
- if(r.status==='accepted'){const tel=String(r.cphone||'').replace(/\D/g,''),both=r.callF&&r.callC,waited=Date.now()-(r.acceptedAt||r.updatedAt||0)>STALE;
+ if(r.kind==='quote'&&r.status==='accepted'){const tel=String(r.cphone||'').replace(/\D/g,'');
+  act=`<div class="card col" style="gap:10px;box-shadow:inset 0 0 0 2px var(--or)"><div class="row" style="gap:10px"><span class="pill">Quote accepted</span></div>
+  <div class="sm"><b>Agreed: ${qAmt(r.agreed||{price:0})}</b> · ${(r.agreed||{}).days||1} day${((r.agreed||{}).days||1)>1?'s':''}${r.where==='me'?' · You go to the driver':' · The driver brings the car to you'}</div>
+  <a class="btn ghost" href="tel:+254${esc(tel)}" style="display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-shadow:inset 0 0 0 1.5px var(--line)">${ic('phone',20)}Call ${esc(r.cname)} to agree the day</a>
+  <div class="sm mut">When you have the car and start the work, tap below. The driver sees "Work in progress".</div>
+  <button class="btn" data-a="qStart">${r.where==='me'?'I am with the car, start work':'Car received, start work'}</button></div>`}
+ else if(r.status==='accepted'){const tel=String(r.cphone||'').replace(/\D/g,''),both=r.callF&&r.callC,waited=Date.now()-(r.acceptedAt||r.updatedAt||0)>STALE;
   act=`<div class="card col" style="gap:10px;box-shadow:inset 0 0 0 2px var(--or)"><div class="row" style="gap:10px"><span class="pill">Before you leave</span></div>
   <div class="row" style="gap:10px;align-items:flex-start"><span class="badge ${r.callF?'b-ok':'b-blue'}">1</span><div style="flex:1"><b>Call ${esc(r.cname)}</b><div class="sm mut">Confirm the exact spot, the problem and that they'll wait.</div></div></div>
   <a class="btn" href="tel:+254${esc(tel)}" style="display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none">${ic('phone',20)}Call +254 ${esc(r.cphone)}</a>
@@ -1057,6 +1063,7 @@ async function act(a,v){
  case 'selSvc':S.sel.service=v;S.sel.problem=PROBLEMS[v][0];S.sel.items=[];render();break;
  case 'qItem':{const L=S.sel.items||(S.sel.items=[]);const i=L.indexOf(v);i<0?L.push(v):L.splice(i,1);render();break}
  case 'qSet':{const[k,val]=v.split('|');S.sel[k]=val;render();break}
+ case 'qStart':{const r=S.reqs.find(x=>x.id===S.jobId);if(!r)break;if(!confirm('Start the work on '+r.problem+'?'))break;await upd(r.id,{status:'approved'});toast('Work started. Mark it done when finished.');break}
  case 'qEdit':S.qEdit=v;render();break;
  case 'qWithdraw':{if(!confirm('Withdraw your quote?'))return;try{await GF_LIVE.quote({id:v,withdraw:true});toast('Quote withdrawn')}catch(e){toast(e.message||'Could not withdraw')}break}
  case 'qAccept':{const r=S.reqs.find(x=>x.id===S.jobId);const q=r&&(r.quotes||[]).find(x=>x.pid===v);if(!q)return;if(!confirm('Accept '+q.pname+'\'s quote of '+qAmt(q)+'? The other fundis will be told the job is taken.'))return;try{await GF_LIVE.quoteAccept(r.id,v);toast('Quote accepted. '+q.pname.split(' ')[0]+' will contact you.')}catch(e){toast(e.message||'Could not accept')}break}
@@ -1169,9 +1176,9 @@ document.addEventListener('input',e=>{const t=e.target;if(t.id==='shq'){S.shopQ=
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.h&&S.form.hours){S.form.hours[t.dataset.h]=t.value;render();return}if(t.id==='wsSel'){if(t.value==='__other'){S.form.wsOther=true;S.form.workshop=''}else{S.form.wsOther=false;S.form.workshop=t.value}render();if(S.form.wsOther){const w=$('#ws');if(w)w.focus()}return}if(t.dataset.up&&t.files&&t.files[0]){const fs=[...t.files],k=t.dataset.up;t.value='';(async()=>{const room=k==='photo'?MAX_PH-(S.me.photos||[]).length:k==='formphoto'?MAX_PH-(S.form.photos||[]).length:k==='reqphoto'?3-(S.sel.photos||[]).length:1;if((k==='photo'||k==='formphoto'||k==='reqphoto')&&fs.length>room)toast('Only '+Math.max(room,0)+' more photo'+(room===1?'':'s')+' allowed. Adding the first '+Math.max(room,0)+'.');for(const f of fs.slice(0,Math.max(room,0)))await upload(f,k)})();return}if(t.dataset.s)S.sel[t.dataset.s]=t.value});
 document.addEventListener('submit',async e=>{e.preventDefault();const id=e.target.id;
  if(id==='fPhone'){const d=S.phone.replace(/\D/g,'').replace(/^254/,'').replace(/^0/,'');if(!/^[17]\d{8}$/.test(d)){toast('Enter a Kenyan mobile number, e.g. 712 345 678');return}S.phone=d.replace(/(\d{3})(\d{3})(\d{3})/,'$1 $2 $3');
-  if(window.GF_LIVE&&!S.uid){if(S.pending)return;S.pending=true;render();try{const j=await GF_LIVE.pinCheck('0'+d);S.pinNew=!j.has;S.pinQ=j.q||'';S.rsSent=false;S.rsCode=false;S.pin2='';S.sqDone=false;S.pin1='';S.code='';S.pending=false;go('code')}catch(e){S.pending=false;render();toast(e.message||'Could not continue. Check your internet.')}return}
+  if(window.GF_LIVE&&!S.uid){if(S.pending)return;S.pending=true;render();try{const j=await GF_LIVE.pinCheck('0'+d);if(j.locked){S.pinNew=false;S.pinQ='';S.claim=true;S.rsSent=false;S.pending=false;go('reset');return}S.claim=false;S.pinNew=!j.has;S.pinQ=j.q||'';S.rsSent=false;S.rsCode=false;S.pin2='';S.sqDone=false;S.pin1='';S.code='';S.pending=false;go('code')}catch(e){S.pending=false;render();toast(e.message||'Could not continue. Check your internet.')}return}
   S.pinNew=!(S.demoPin||{})[d];S.pin1='';S.code='';go('code')}
- if(id==='fCode'){if(S.code.length!==4){toast('Enter the 4-digit code');return}S.signedOut=false;
+ if(id==='fCode'){if(S.code.length!==4){toast('Enter your 4-digit PIN');return}S.signedOut=false;
   if(!window.GF_LIVE&&!S.pinNew&&(S.demoPin||{})[S.phone.replace(/\D/g,'')]!==S.code){S.code='';render();toast('That PIN is not right.');return}
   if(S.pinNew&&!S.pin1){if(/^(\d)\1{3}$/.test(S.code)||S.code==='1234'){S.code='';render();toast('That PIN is too easy to guess. Choose another.');return}S.pin1=S.code;S.code='';render();setTimeout(()=>{const c=$('#cd');c&&c.focus()},50);return}
   if(S.pinNew&&S.pin1!==S.code){S.pin1='';S.code='';render();toast('The PINs did not match. Create your PIN again.');return}
@@ -1194,7 +1201,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const id=e.targe
   if(f.role==='provider'&&(!((f.services||[]).length||(f.extra||[]).length)||!(f.areas||[]).length)){toast('Choose or type at least one service, and one area');return}if(f.role==='provider'&&f.hours&&!(f.hours.days||[]).length){toast('Choose at least one working day');return}
   const data={role:f.role,name:f.name.trim().slice(0,60),phone:S.me?.phone||S.phone,car:(f.car||'').slice(0,60),services:f.role==='provider'?f.services:[],areas:f.role==='provider'?f.areas:[],extra:f.role==='provider'?(f.extra||[]).slice(0,MAX_X):[],mpesa:f.role==='provider'?String(f.mpesa||'').replace(/[^0-9 ]/g,'').trim().slice(0,16):'',callout:f.role==='provider'?Math.min(5000,+String(f.callout||'').replace(/\D/g,'')||0):0,bio:f.role==='provider'?String(f.bio||'').trim().slice(0,300):'',years:f.role==='provider'?Math.min(60,+String(f.years||'').replace(/\D/g,'')||0)||'':'',workshop:f.role==='provider'?String(f.workshop||'').trim().slice(0,80):'',...(f.role==='provider'&&f.hours?{hours:f.hours}:{}),plate:f.role==='provider'?String(f.plate||'').toUpperCase().replace(/[^A-Z0-9 ]/g,'').trim().slice(0,12):'',photos:f.role==='provider'?(f.photos||[]).slice(0,MAX_PH):(S.me?.photos||[]),avatar:S.me?.avatar||'',online:S.me?.online||false,verified:S.me?.verified||false,createdAt:S.me?.createdAt||Date.now()};
   S.pending=true;render();try{await db.doc('profiles/'+S.uid).set(data);S.pending=false;S.view='main';S.tab=homeTab(f.role);render();toast(S.me?'Saved':'Welcome to GariFix!')}catch(err){S.pending=false;fail(err)}}
- if(id==='fQuote'){const s=S.sel;const items=[...(s.items||[])];const o=String(($('#qOther')||{}).value||s.other||'').trim();if(o)items.push(o.slice(0,50));if(!items.length){toast('Choose what you want done');return}const car=String(($('#qCar')||{}).value||'').trim();if(!car){toast('Add your car make, model and year');return}if(!s.area){toast('Choose your area');return}
+ if(id==='fQReq'){const s=S.sel;const items=[...(s.items||[])];const o=String(($('#qOther')||{}).value||s.other||'').trim();if(o)items.push(o.slice(0,50));if(!items.length){toast('Choose what you want done');return}const car=String(($('#qCar')||{}).value||'').trim();if(!car){toast('Add your car make, model and year');return}if(!s.area){toast('Choose your area');return}
   S.pending=true;render();try{const ref=await db.collection('requests').add({kind:'quote',service:s.service,items,carModel:car.slice(0,60),area:s.area,landmark:String(s.landmark||'').trim().slice(0,120),where:s.where||'shop',budget:s.budget||'',when:s.when||'month',note:String(s.note||'').trim().slice(0,300),photos:(s.photos||[]).slice(0,3),status:'open',createdAt:Date.now(),openedAt:Date.now(),updatedAt:Date.now()});S.pending=false;S.jobId=ref.id;S.sel.photos=[];S.sel.items=[];go('job');toast('Sent. Fundis will send you quotes.')}catch(err){S.pending=false;fail(err)}return}
  if(e.target.classList&&e.target.classList.contains('fQS')){const f=e.target,price=+String(f.price.value).replace(/\D/g,''),days=+String(f.days.value).replace(/\D/g,'')||1;if(price<100){toast('Enter your price in KSh');return}try{await GF_LIVE.quote({id:f.dataset.id,price,days,note:f.note.value.trim()});S.qEdit=null;toast('Quote sent')}catch(err){toast(err.message||'Could not send')}return}
  if(id==='fReq'){const s=S.sel;const prob=s.problem===OTHER?String(s.custom||'').trim().slice(0,80):s.problem;if(!prob){toast('Type the problem in a few words');return}if(!s.area){toast('Choose your area');return}if(!s.landmark.trim()){toast('Add a landmark so the fundi can find you');return}
@@ -1251,7 +1258,7 @@ setInterval(()=>{shareLoc(false);if(S.me&&['job','pjob','main'].includes(S.view)
 <style>.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:30;width:min(408px,calc(100% - 32px));background:#0E1116;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 24px rgba(11,26,94,.35);font:600 14px Inter,system-ui,sans-serif}.updbar button{margin-left:auto;border:0;border-radius:14px;background:#F46A25;color:#fff;font:700 14px Inter,system-ui,sans-serif;height:40px;padding:0 16px}</style>
 <script>
 /* Keeps the installed app up to date: checks for a new version when the app is opened or brought back, and every few minutes. */
-(function(){var BUILD="2a51681cfaea",shown=false;
+(function(){var BUILD="67c61fb9e40d",shown=false;
 function busy(){var a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
 function apply(){try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()})}catch(e){}location.reload()}
 function offer(){if(shown)return;shown=true;var d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');d.innerHTML='<span>A new version of GariFix is ready.</span><button type="button">Update</button>';d.querySelector('button').onclick=apply;document.body.appendChild(d)}
