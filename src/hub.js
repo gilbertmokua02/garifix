@@ -4,7 +4,8 @@
 import { makeVapid, sendPush } from "./push.js";
 
 export const AREAS = ["Thika Town CBD","Section 9","Blue Post / Chania","Makongeni","Kiandutu","Landless","Ngoingwa","Kiganjo","Thika Superhighway","Witeithie","Gatuanyaga","Gatundu","Juja","Ruiru"];
-export const SERVICES = ["mechanic","towing","tyres","battery","electrical","mobile","body"];
+export const SERVICES = ["mechanic","towing","tyres","battery","electrical","mobile","body","wrap","tuning"];
+export const SHOP_TYPES = ["parts","tuning","cars"];
 const RADII = [5, 10, 20, 40];
 const ETAS = [10, 20, 30, 45];
 const ACTIVE = ["open","accepted","enroute","arrived","quoted","approved","completed","cashpending","disputed"];
@@ -73,6 +74,8 @@ export class HubCore {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS visits(day TEXT NOT NULL, kind TEXT NOT NULL, vid TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(day, kind, vid))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS pin_reqs(phone TEXT PRIMARY KEY, created INTEGER NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS shop_reviews(sid TEXT NOT NULL, cid TEXT NOT NULL, stars INTEGER NOT NULL, text TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, PRIMARY KEY(sid,cid))`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS shop_hits(sid TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(sid,day,kind))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY, uid TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY, by TEXT NOT NULL, pid TEXT NOT NULL, job TEXT, reason TEXT NOT NULL, note TEXT, created INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0)`);
   }
@@ -131,7 +134,11 @@ export class HubCore {
 
       if (path === "/api/sync" && m === "GET") return json({ sync: this.payload(uid) });
       if (path === "/api/logout" && m === "POST") { const h = req.headers.get("authorization") || ""; const tok = h.slice(7).trim(); this.sql.exec(`DELETE FROM sessions WHERE th=?`, await sha(tok)); return json({ ok: true }); }
-      if (path === "/api/profile" && m === "POST") { const b = await this.body(req); const was = (this.profile(uid) || {}).role; this.profileSave(uid, b.data, b.mode === "set"); const p = this.profile(uid) || {}; if (p.role === "provider" && was !== "provider") this.notify(this.adminUids(), { title: "New fundi joined", body: `${p.name || "A fundi"} signed up as a fundi. They still need to send their ID.`, tag: "newfundi" }); return this.done(uid); }
+      if (path === "/api/profile" && m === "POST") { const b = await this.body(req); const was = (this.profile(uid) || {}).role; this.profileSave(uid, b.data, b.mode === "set"); const p = this.profile(uid) || {}; if (p.role === "shop" && was !== "shop") this.notify(this.adminUids(), { title: "New shop joined", body: `${p.name || "A shop"} signed up. Check and verify them in Owner tools.`, tag: "newshop" });
+      if (p.role === "provider" && was !== "provider") this.notify(this.adminUids(), { title: "New fundi joined", body: `${p.name || "A fundi"} signed up as a fundi. They still need to send their ID.`, tag: "newfundi" }); return this.done(uid); }
+      if (path === "/api/admin/add-shop" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); this.addShop(b); return this.done(uid); }
+      if (path === "/api/shop/review" && m === "POST") { const b = await this.body(req); this.shopReview(uid, b); return this.done(uid); }
+      if (path === "/api/shop/hit" && m === "POST") { const b = await this.body(req); this.shopHit(uid, b); return json({ ok: true }); }
       if (path === "/api/admin/add-fundi" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); this.addFundi(b); return this.done(uid); }
       if (path === "/api/admin/verify" && m === "POST") { const b = await this.body(req); this.adminVerify(uid, b); return this.done(uid); }
       if (path === "/api/requests" && m === "POST") { const b = await this.body(req); const id = this.reqCreate(uid, b.data); return this.done(uid, { id }); }
@@ -321,6 +328,40 @@ export class HubCore {
     p.addedBy = "admin"; this.saveProfile(u.id, p);
     return u.id;
   }
+  addShop(b) {
+    const phone = normPhone(b.phone); if (!phone) throw bad("bad_phone", "Enter the shop's Kenyan mobile number.");
+    let u = this.one(`SELECT * FROM users WHERE phone=?`, phone); const now = Date.now();
+    if (u) { const p = this.profile(u.id); if (p && p.role) throw bad("exists", "That number already has a GariFix account."); }
+    else { u = { id: "u_" + rand(8), phone, created: now }; this.sql.exec(`INSERT INTO users(id,phone,created) VALUES(?,?,?)`, u.id, phone, now); }
+    this.profileSave(u.id, { role: "shop", name: b.name, shopTypes: b.shopTypes, areas: b.areas, workshop: b.workshop || "", bio: b.bio || "" }, true);
+    const p = this.profile(u.id); if (b.verified) p.verified = true; p.addedBy = "admin"; this.saveProfile(u.id, p);
+    return u.id;
+  }
+  shopReview(uid, b) {
+    const sp = this.profile(String(b.sid || "")); if (!sp || sp.role !== "shop") throw bad("not_found", "Shop not found.");
+    if (b.sid === uid) throw bad("own", "You can't review your own shop.");
+    const me = this.profile(uid); if (!me) throw bad("no_profile", "Set up your account first.");
+    if (b.remove) { this.sql.exec(`DELETE FROM shop_reviews WHERE sid=? AND cid=?`, b.sid, uid); return; }
+    const st = intIn(b.stars, 1, 5); if (!st) throw bad("bad_stars", "Choose 1 to 5 stars.");
+    if (!this.limit("rev:" + uid, 20, 60 * MIN)) throw new ApiError(429, "too_many", "Too many reviews. Try again later.");
+    this.sql.exec(`INSERT INTO shop_reviews(sid,cid,stars,text,at) VALUES(?,?,?,?,?) ON CONFLICT(sid,cid) DO UPDATE SET stars=excluded.stars, text=excluded.text, at=excluded.at`, b.sid, uid, st, longStr(b.text, 300), Date.now());
+  }
+  shopHit(uid, b) {
+    const kind = ["view", "call", "wa", "map"].includes(b.kind) ? b.kind : null; const sid = String(b.sid || "");
+    if (!kind || sid === uid) return; const sp = this.profile(sid); if (!sp || sp.role !== "shop") return;
+    const day = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+    if (!this.limit(`hit:${uid}:${sid}:${kind}:${day}`, 1, 24 * 60 * MIN)) return;
+    this.sql.exec(`INSERT INTO shop_hits(sid,day,kind,n) VALUES(?,?,?,1) ON CONFLICT(sid,day,kind) DO UPDATE SET n=n+1`, sid, day, kind);
+  }
+  viewShop(p, uid, admin) {
+    const o = { id: p.uid, uid: p.uid, role: "shop", name: p.name || "", owner: p.owner || "", shopTypes: p.shopTypes || [], brands: p.brands || [], bio: p.bio || "", workshop: p.workshop || "", areas: p.areas || [], hours: p.hours || null, spot: p.spot || null, photos: p.photos || [], avatar: p.avatar || "", verified: !!p.verified, phone: p.phone, createdAt: p.createdAt || 0 };
+    const rv = this.q(`SELECT r.stars, r.text, r.at, r.cid, pr.data FROM shop_reviews r LEFT JOIN profiles pr ON pr.uid=r.cid WHERE r.sid=? ORDER BY r.at DESC`, p.uid);
+    o.rating = rv.length ? Math.round(rv.reduce((a, r) => a + r.stars, 0) / rv.length * 10) / 10 : 0; o.nrev = rv.length;
+    o.reviews = rv.slice(0, 8).map(r => ({ stars: r.stars, text: r.text, at: r.at, name: ((r.data ? JSON.parse(r.data).name : "") || "Driver").split(" ")[0], mine: r.cid === uid }));
+    const mine = rv.find(r => r.cid === uid); if (mine) o.myReview = { stars: mine.stars, text: mine.text };
+    if (admin || p.uid === uid) { const since = new Date(Date.now() + 3 * 3600000 - 30 * 864e5).toISOString().slice(0, 10); const h = { view: 0, call: 0, wa: 0, map: 0 }; for (const r of this.q(`SELECT kind, SUM(n) AS n FROM shop_hits WHERE sid=? AND day>=? GROUP BY kind`, p.uid, since)) h[r.kind] = r.n; o.hits = h; }
+    return o;
+  }
   pinRequest(b, ip) {
     const phone = normPhone(b.phone);
     if (!phone) throw bad("bad_phone", "Enter a Kenyan mobile number, e.g. 712 345 678.");
@@ -417,7 +458,7 @@ export class HubCore {
     return { daily, today: { app: daily[13].app, site: daily[13].site },
       week: { app: uniq(d7, "app"), site: uniq(d7, "site"), all: uniq(d7) }, month: { all: uniq(d30) },
       users: { total: cnt(`SELECT COUNT(*) AS n FROM users`), new7: cnt(`SELECT COUNT(*) AS n FROM users WHERE created>=?`, now - 7 * 864e5),
-        clients: cnt(`SELECT COUNT(*) AS n FROM profiles WHERE role='customer'`), fundis: cnt(`SELECT COUNT(*) AS n FROM profiles WHERE role='provider'`) },
+        clients: cnt(`SELECT COUNT(*) AS n FROM profiles WHERE role='customer'`), fundis: cnt(`SELECT COUNT(*) AS n FROM profiles WHERE role='provider'`), shops: cnt(`SELECT COUNT(*) AS n FROM profiles WHERE role='shop'`) },
       jobs: { week: cnt(`SELECT COUNT(*) AS n FROM requests WHERE created>=?`, now - 7 * 864e5), paid: cnt(`SELECT COUNT(*) AS n FROM requests WHERE status='paid'`), total: cnt(`SELECT COUNT(*) AS n FROM requests`) } };
   }
 
@@ -427,7 +468,7 @@ export class HubCore {
     if (!d || typeof d !== "object") throw bad("bad_profile", "Could not read the profile.");
     const old = this.profile(uid) || {}; const p = isSet ? { verified: !!old.verified, createdAt: old.createdAt, photos: old.photos, avatar: old.avatar, idv: old.idv, suspended: old.suspended } : { ...old };
     const now = Date.now(); const has = k => Object.prototype.hasOwnProperty.call(d, k);
-    if (has("role")) { if (!["customer", "provider"].includes(d.role)) throw bad("bad_role", "Choose client or fundi."); p.role = d.role; }
+    if (has("role")) { if (!["customer", "provider", "shop"].includes(d.role)) throw bad("bad_role", "Choose client, fundi or shop."); p.role = d.role; }
     if (has("name")) p.name = str(d.name, 60);
     if (has("car")) p.car = str(d.car, 60);
     if (has("bio")) p.bio = longStr(d.bio, 300);
@@ -442,12 +483,17 @@ export class HubCore {
       const days = [...new Set((Array.isArray(h.days) ? h.days : []).filter(x => Number.isInteger(x) && x >= 0 && x <= 6))].sort();
       p.hours = { days, open: tm(h.open) || "08:00", close: tm(h.close) || "18:00", allDay: !!h.allDay, emergency: !!h.emergency }; }
     if (has("mpesa")) { const v = str(d.mpesa, 24); if (v && !/^[0-9 +]{5,16}$/.test(v)) throw bad("bad_mpesa", "Enter an M-Pesa phone number or Till number, digits only."); p.mpesa = v; }
+    if (has("shopTypes")) p.shopTypes = [...new Set((Array.isArray(d.shopTypes) ? d.shopTypes : []).filter(t => SHOP_TYPES.includes(t)))];
+    if (has("brands")) p.brands = (Array.isArray(d.brands) ? d.brands : String(d.brands || "").split(",")).map(x => str(x, 24)).filter(Boolean).slice(0, 12);
+    if (has("owner")) p.owner = str(d.owner, 60);
+    if (has("spot")) { const sp = d.spot; p.spot = sp && Number.isFinite(+sp.lat) && Number.isFinite(+sp.lng) && Math.abs(+sp.lat) <= 90 && Math.abs(+sp.lng) <= 180 ? { lat: +(+sp.lat).toFixed(5), lng: +(+sp.lng).toFixed(5) } : null; }
     if (has("online")) p.online = !!d.online;
     if (has("loc")) p.loc = d.loc ? cleanLoc(d.loc, now) : null;
     if (has("photos")) p.photos = (Array.isArray(d.photos) ? d.photos : []).map(x => x && x.id).filter(id => this.ownedPhoto(uid, id)).slice(0, 6).map(id => ({ id, at: ((old.photos || []).find(o => o.id === id) || {}).at || now }));
     if (has("avatar")) p.avatar = this.ownedPhoto(uid, d.avatar) ? d.avatar : "";
     if (!p.name) throw bad("bad_name", "Please enter your name.");
     if (!p.role) p.role = "customer";
+    if (p.role === "shop") { p.online = false; if (!(p.shopTypes || []).length) throw bad("incomplete", "Choose what your shop sells."); if (!(p.areas || []).length) throw bad("incomplete", "Choose where your shop is."); }
     if (p.role === "provider" && p.online) {
       if (!((p.services || []).length || (p.extra || []).length) || !(p.areas || []).length) throw bad("incomplete", "Add your services and areas before going online.");
       if (old.suspended) throw new ApiError(403, "suspended", "Your account is paused while we review a report. Contact GariFix customer care.");
@@ -661,7 +707,8 @@ export class HubCore {
     const meRaw = this.profile(uid); const me = meRaw ? { ...meRaw, phone: u ? localFmt(u.phone) : "" } : null;
     const providers = this.q(`SELECT p.uid, p.data, u.phone FROM profiles p JOIN users u ON u.id=p.uid WHERE p.role='provider'`).map(x => ({ ...JSON.parse(x.data), uid: x.uid, phone: localFmt(x.phone) })).map(p => this.viewProvider(p, uid, admin));
     const requests = this.q(`SELECT data FROM requests ORDER BY created DESC LIMIT 400`).map(x => this.viewReq(JSON.parse(x.data), uid, admin));
-    return { uid, admin, me, phone: u ? localFmt(u.phone) : "", providers, requests, ...(admin ? { stats: this.stats(), pinReqs: this.q(`SELECT phone, created FROM pin_reqs ORDER BY created DESC LIMIT 30`).map(r => ({ phone: localFmt(r.phone), created: r.created })) } : {}), hasSq: !!(u && u.sq), at: Date.now() };
+    const shops = this.q(`SELECT p.uid, p.data, u.phone FROM profiles p JOIN users u ON u.id=p.uid WHERE p.role='shop'`).map(x => ({ ...JSON.parse(x.data), uid: x.uid, phone: localFmt(x.phone) })).map(p => this.viewShop(p, uid, admin));
+    return { uid, admin, me, phone: u ? localFmt(u.phone) : "", providers, requests, shops, ...(admin ? { stats: this.stats(), pinReqs: this.q(`SELECT phone, created FROM pin_reqs ORDER BY created DESC LIMIT 30`).map(r => ({ phone: localFmt(r.phone), created: r.created })) } : {}), hasSq: !!(u && u.sq), at: Date.now() };
   }
   broadcast() {
     for (const ws of this.sockets.list()) {
