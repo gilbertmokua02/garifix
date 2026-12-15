@@ -458,6 +458,22 @@ export class HubCore {
     const day = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); // Nairobi date
     this.sql.exec(`INSERT INTO visits(day,kind,vid,n) VALUES(?,?,?,1) ON CONFLICT(day,kind,vid) DO UPDATE SET n=n+1`, day, kind, vid);
   }
+  // ---------- free period reminders for experts and shops (drivers are always free)
+  freeEnd(createdAt) { const d = new Date(createdAt); d.setUTCMonth(d.getUTCMonth() + 3); return d.getTime(); }
+  freeWarn(now = Date.now()) {
+    let sent = 0;
+    for (const r of this.q(`SELECT uid, data FROM profiles WHERE role IN ('provider','shop')`)) {
+      let p; try { p = JSON.parse(r.data); } catch (e) { continue; } if (!p.createdAt) continue;
+      const end = this.freeEnd(p.createdAt), left = end - now, day = new Date(end + 3 * 3600e3).toISOString().slice(0, 10);
+      const fmt = new Date(end + 3 * 3600e3).toLocaleDateString("en-KE", { day: "numeric", month: "short", timeZone: "UTC" });
+      const step = left <= 0 ? null : left <= 864e5 ? "1" : left <= 14 * 864e5 ? "14" : null; if (!step) continue;
+      const k = "fw" + step + ":" + r.uid; if (this.one(`SELECT v FROM kv WHERE k=?`, k)) continue;
+      this.sql.exec(`INSERT INTO kv(k,v) VALUES(?,?)`, k, day);
+      this.notify([r.uid], step === "1" ? { title: "Your free months end tomorrow", body: "A small monthly fee applies from " + fmt + " to keep getting jobs. Open GariFix for details." } : { title: "2 weeks left of your free months", body: "GariFix is free for you until " + fmt + ". After that a small monthly fee applies." });
+      sent++;
+    }
+    return sent;
+  }
   install(b, uid) {
     const vid = /^[a-z0-9]{8,32}$/.test(String(b.vid || "")) ? b.vid : null; if (!vid) return;
     const plat = ["android", "iphone", "computer", "other"].includes(b.plat) ? b.plat : "other"; const now = Date.now();

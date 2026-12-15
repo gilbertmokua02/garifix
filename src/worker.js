@@ -19,7 +19,8 @@ export class Hub extends DurableObject {
     };
     ctx.blockConcurrencyWhile(async () => { this.core = new HubCore(ctx.storage.sql, env, sockets, undefined, p => ctx.waitUntil(p)); });
   }
-  async fetch(request) { return this.core.handle(request); }
+  async fetch(request) { if (!this.alarmOk) { this.alarmOk = true; try { if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 60e3); } catch (e) {} } return this.core.handle(request); }
+  async alarm() { try { this.core.freeWarn(); } catch (e) {} await this.ctx.storage.setAlarm(Date.now() + 6 * 3600e3); }
   async webSocketMessage(ws, message) {
     if (message === "ping") { ws.send("pong"); return; }
     if (message === "sync") { const a = ws.deserializeAttachment(); if (a && a.uid) ws.send(JSON.stringify({ t: "sync", sync: this.core.payload(a.uid) })); }
