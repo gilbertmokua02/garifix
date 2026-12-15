@@ -77,6 +77,7 @@ export class HubCore {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS visits(day TEXT NOT NULL, kind TEXT NOT NULL, vid TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(day, kind, vid))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS go_hits(day TEXT NOT NULL, src TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(day, src))`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS installs(vid TEXT PRIMARY KEY, uid TEXT, plat TEXT NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL, opens INTEGER NOT NULL DEFAULT 1)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS pin_reqs(phone TEXT PRIMARY KEY, created INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS shop_reviews(sid TEXT NOT NULL, cid TEXT NOT NULL, stars INTEGER NOT NULL, text TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, PRIMARY KEY(sid,cid))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS shop_hits(sid TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(sid,day,kind))`);
@@ -118,6 +119,7 @@ export class HubCore {
       if (path === "/api/push/key" && m === "GET") return json({ key: (await this.vapid()).pub });
       if (path === "/api/go" && m === "GET") { const src = String(url.searchParams.get("from") || "link").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 24) || "link"; if (this.limit("go:" + ip + ":" + src, 20, 60 * MIN)) { const day = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); this.sql.exec(`INSERT INTO go_hits(day,src,n) VALUES(?,?,1) ON CONFLICT(day,src) DO UPDATE SET n=n+1`, day, src); } return new Response(null, { status: 302, headers: { location: (url.searchParams.get("to") === "site" ? "/site/" : "/") + "?ref=" + src, "cache-control": "no-store" } }); }
       if (path === "/api/visit" && m === "POST") { if (this.limit("visit:" + ip, 60, 60 * MIN)) { const b = await this.body(req); this.visit(b); } return json({ ok: true }); }
+      if (path === "/api/install" && m === "POST") { if (this.limit("inst:" + ip, 30, 60 * MIN)) { const b = await this.body(req); let u = null; try { u = await this.auth(req, url); } catch (e) {} this.install(b, u); } return json({ ok: true }); }
       if (path === "/api/otp/send" && m === "POST") return json(await this.otpSend(await this.body(req), ip));
       if (path === "/api/pin/check" && m === "POST") return json(this.pinCheck(await this.body(req), ip));
       if (path === "/api/pin/forgot" && m === "POST") return json(await this.pinForgot(await this.body(req), ip));
@@ -456,6 +458,15 @@ export class HubCore {
     const day = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); // Nairobi date
     this.sql.exec(`INSERT INTO visits(day,kind,vid,n) VALUES(?,?,?,1) ON CONFLICT(day,kind,vid) DO UPDATE SET n=n+1`, day, kind, vid);
   }
+  install(b, uid) {
+    const vid = /^[a-z0-9]{8,32}$/.test(String(b.vid || "")) ? b.vid : null; if (!vid) return;
+    const plat = ["android", "iphone", "computer", "other"].includes(b.plat) ? b.plat : "other"; const now = Date.now();
+    this.sql.exec(`INSERT INTO installs(vid,uid,plat,first,last,opens) VALUES(?,?,?,?,?,1) ON CONFLICT(vid) DO UPDATE SET last=excluded.last, opens=opens+1, plat=excluded.plat, uid=COALESCE(excluded.uid, installs.uid)`, vid, uid || null, plat, now, now);
+  }
+  installList() {
+    return this.q(`SELECT i.uid, i.plat, i.first, i.last, i.opens, u.phone, p.data FROM installs i LEFT JOIN users u ON u.id=i.uid LEFT JOIN profiles p ON p.uid=i.uid ORDER BY i.last DESC LIMIT 200`).map(r => { let d = {}; try { d = r.data ? JSON.parse(r.data) : {}; } catch (e) {}
+      return { uid: r.uid || null, name: d.name || "", role: d.role || "", phone: r.phone ? localFmt(r.phone) : "", plat: r.plat, first: r.first, last: r.last, opens: r.opens }; });
+  }
   stats() {
     const now = Date.now(), dayOf = t => new Date(t + 3 * 3600e3).toISOString().slice(0, 10);
     const days = Array.from({ length: 14 }, (_, i) => dayOf(now - (13 - i) * 864e5));
@@ -468,6 +479,7 @@ export class HubCore {
       week: { app: uniq(d7, "app"), site: uniq(d7, "site"), all: uniq(d7) }, month: { all: uniq(d30) },
       users: { total: cnt(`SELECT COUNT(*) AS n FROM users`), new7: cnt(`SELECT COUNT(*) AS n FROM users WHERE created>=?`, now - 7 * 864e5),
         clients: cnt(`SELECT COUNT(*) AS n FROM profiles WHERE role='customer'`), fundis: cnt(`SELECT COUNT(*) AS n FROM profiles WHERE role='provider'`), shops: cnt(`SELECT COUNT(*) AS n FROM profiles WHERE role='shop'`) },
+      installs: { total: cnt(`SELECT COUNT(*) AS n FROM installs`), new7: cnt(`SELECT COUNT(*) AS n FROM installs WHERE first>=?`, now - 7 * 864e5), active7: cnt(`SELECT COUNT(*) AS n FROM installs WHERE last>=?`, now - 7 * 864e5), signedIn: cnt(`SELECT COUNT(DISTINCT uid) AS n FROM installs WHERE uid IS NOT NULL`) },
       sources: this.q(`SELECT src, SUM(n) AS n FROM go_hits WHERE day>=? GROUP BY src ORDER BY n DESC LIMIT 20`, d30),
       jobs: { week: cnt(`SELECT COUNT(*) AS n FROM requests WHERE created>=?`, now - 7 * 864e5), paid: cnt(`SELECT COUNT(*) AS n FROM requests WHERE status='paid'`), total: cnt(`SELECT COUNT(*) AS n FROM requests`) } };
   }
@@ -765,7 +777,7 @@ export class HubCore {
     const providers = this.q(`SELECT p.uid, p.data, u.phone FROM profiles p JOIN users u ON u.id=p.uid WHERE p.role='provider'`).map(x => ({ ...JSON.parse(x.data), uid: x.uid, phone: localFmt(x.phone) })).map(p => this.viewProvider(p, uid, admin));
     const requests = this.q(`SELECT data FROM requests ORDER BY created DESC LIMIT 400`).map(x => this.viewReq(JSON.parse(x.data), uid, admin));
     const shops = this.q(`SELECT p.uid, p.data, u.phone FROM profiles p JOIN users u ON u.id=p.uid WHERE p.role='shop'`).map(x => ({ ...JSON.parse(x.data), uid: x.uid, phone: localFmt(x.phone) })).map(p => this.viewShop(p, uid, admin));
-    return { uid, admin, me, phone: u ? localFmt(u.phone) : "", providers, requests, shops, ...(admin ? { stats: this.stats(), pinReqs: this.q(`SELECT phone, created FROM pin_reqs ORDER BY created DESC LIMIT 30`).map(r => ({ phone: localFmt(r.phone), created: r.created })) } : {}), hasSq: !!(u && u.sq), at: Date.now() };
+    return { uid, admin, me, phone: u ? localFmt(u.phone) : "", providers, requests, shops, ...(admin ? { stats: this.stats(), installs: this.installList(), pinReqs: this.q(`SELECT phone, created FROM pin_reqs ORDER BY created DESC LIMIT 30`).map(r => ({ phone: localFmt(r.phone), created: r.created })) } : {}), hasSq: !!(u && u.sq), at: Date.now() };
   }
   broadcast() {
     for (const ws of this.sockets.list()) {
