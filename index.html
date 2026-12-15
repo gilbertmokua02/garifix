@@ -305,6 +305,17 @@ const LISTED=[
  {name:"Option One Tyres Ltd",area:"Thika Town CBD",addr:"Wa Mukundi House, off Kenyatta Hwy, opp. Thika Bazaar",services:["tyres","battery"],phone:"",src:"https://jiji.co.ke/thika/car-parts-and-accessories/for-i-stop-or-start-stop-vehicles-amaron-n55-is-the-right-battery-vd1Kzs42JNTXLI2oQlUtI7u6.html",srcName:"Jiji listing",hours:"Mon–Sat 8am–6pm"},
  {name:"AutoXpress Thika",area:"Thika Town CBD",addr:"Thika branch",services:["tyres","battery","mechanic"],phone:"",src:"https://auto-xpress.co.ke/contact-us",srcName:"AutoXpress branch list"}
 ];
+/* shops found in public directories (not GariFix members); shown in the Shops tab until they join */
+const LISTED_SHOPS=[
+ {name:"Thika Motor Dealers (TMD)",area:"Thika Town CBD",addr:"Kenyatta Highway, Thika",types:["parts","cars"],phone:"",note:"Vehicle sales, service and spare parts shop",src:"https://www.greatkenyanjobs.com/jobs/company-detail/company-Thika-Motor-Dealers-K-Ltd-TMD-KENYA-7082/nav-42",srcName:"Company profile"},
+ {name:"Option One Tyres Ltd",area:"Thika Town CBD",addr:"Wa Mukundi House, off Kenyatta Hwy, opp. Thika Bazaar",types:["parts"],phone:"",note:"Tyres and batteries",hours:"Mon–Sat 8am–6pm",src:"https://jiji.co.ke/thika/car-parts-and-accessories/for-i-stop-or-start-stop-vehicles-amaron-n55-is-the-right-battery-vd1Kzs42JNTXLI2oQlUtI7u6.html",srcName:"Jiji listing"},
+ {name:"AutoXpress Thika",area:"Thika Town CBD",addr:"Thika branch",types:["parts","tuning"],phone:"",note:"Tyres, batteries, auto parts and accessories",src:"https://auto-xpress.co.ke/?p=205",srcName:"AutoXpress branch list"},
+ {name:"Thakalex Enterprises Ltd",area:"Thika Town CBD",addr:"Thika",types:["cars"],phone:"0724554561",note:"Vehicle sales",src:"https://www.businesslist.co.ke/category/vehicle-sales/city:thika",srcName:"BusinessList Kenya"},
+ {name:"Capital One Motors Limited",area:"Thika Town CBD",addr:"Thika",types:["cars"],phone:"0725910015",note:"Vehicle sales",src:"https://www.businesslist.co.ke/category/vehicle-sales/city:thika",srcName:"BusinessList Kenya"}
+];
+function listedShopCards(L){return `<div class="col">${L.map(l=>`<div class="card col" style="gap:8px"><div class="row sp" style="align-items:flex-start;gap:10px"><div><div style="font-weight:600">${esc(l.name)}</div><div class="xs mut">${esc(l.addr)}${l.hours?` · ${esc(l.hours)}`:''}</div></div><span class="badge b-warn" style="flex:none">Not on GariFix</span></div>
+ <div class="xs mut">${esc(l.note)} · Source: <a href="${esc(l.src)}" target="_blank" rel="noopener" style="color:var(--blue)">${esc(l.srcName)}</a></div>
+ ${l.phone?`<a class="btn sm" href="tel:+254${esc(l.phone.replace(/^0/,''))}" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none">${ic('phone',18)}Call ${esc(l.phone.replace(/(\d{4})(\d{3})(\d{3})/,'$1 $2 $3'))}</a>`:''}</div>`).join('')}</div>`}
 const MAX_X=15,SUGG=['Car AC repair','Wheel alignment','Diagnostics','Oil change & service','Gearbox','Suspension','Brakes','Exhaust','Windscreen & glass','Car wash','Upholstery','Key programming','Car wiring','Radiator'];
 const SERVICES=[{k:'mechanic',l:'General mechanic',i:'wrench'},{k:'electrical',l:'Auto electrician',i:'bolt'},{k:'battery',l:'Battery',i:'battery'},{k:'tyres',l:'Tyres / puncture',i:'tyre'},{k:'towing',l:'Tow truck',i:'truck'},{k:'wrap',l:'Wrapping & paint',i:'spray'},{k:'tuning',l:'Tuning & mods',i:'gauge'}];
 const OTHER='Something else';
@@ -449,7 +460,8 @@ function vShops(){nearLoc();const q=(S.shopQ||'').toLowerCase(),f=S.shopF||'all'
  return `${headTab('Shops')}<p class="mut" style="margin:-6px 0 14px">Spare parts, accessories, tuning parts and custom cars${S.myLoc?', closest to you first':' around Thika'}.</p>${nearNote()}
  <input id="shq" class="in" placeholder="Search shops, parts or brands" value="${esc(S.shopQ||'')}" style="margin-bottom:10px">
  <div class="chips" style="margin-bottom:14px">${[['all','All'],...SHOP_TYPES.map(x=>[x.k,x.l])].map(([k,l])=>`<button class="chip" data-a="shopF" data-v="${k}" aria-pressed="${f===k}">${esc(l)}</button>`).join('')}</div>
- <div class="col">${L.length?L.map(shopCard).join(''):`<div class="card sm mut">${shopsAll().length?'No shops match. Try another search.':'No shops yet. Know a good spare parts or tuning shop? Invite them to join GariFix.'}</div>`}</div>
+ <div class="col">${L.length?L.map(shopCard).join(''):`<div class="card sm mut">${shopsAll().length?'No GariFix shops match. Try another search.':'No shops have joined yet. Know a good spare parts or tuning shop? Invite them to join GariFix.'}</div>`}</div>
+ ${(()=>{const LS=LISTED_SHOPS.filter(x=>(f==='all'||x.types.includes(f))&&(!q||[x.name,x.note,x.addr].join(' ').toLowerCase().includes(q)));return LS.length?`<div class="row sp" style="margin:22px 4px 6px"><h2 class="h2">Other shops in Thika</h2></div><p class="xs mut" style="margin:0 4px 12px">Found in public directories. Not GariFix members and not verified by us. Own one of these shops? <button class="link xs" data-a="${S.me?'switchTo':'pickRole'}" data-v="shop" style="padding:0;min-height:0">Join GariFix free</button>.</p>${listedShopCards(LS)}`:''})()}
  ${appInvCard()}`}
 function vShopView(){const x=shopById(S.shopId);if(!x)return `${head('Shop','toMain')}<p class="mut">Shop not found.</p>`;const mine=x.uid===S.uid,ph=x.photos||[];
  const wa=`https://wa.me/${telNo(x.phone).slice(1)}?text=${encodeURIComponent('Hi '+x.name+', I found you on GariFix. ')}`;
@@ -1330,7 +1342,7 @@ setInterval(()=>{shareLoc(false);if(S.me&&['job','pjob','main'].includes(S.view)
 <style>.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:30;width:min(408px,calc(100% - 32px));background:#0E1116;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 24px rgba(11,26,94,.35);font:600 14px Inter,system-ui,sans-serif}.updbar button{margin-left:auto;border:0;border-radius:14px;background:#F46A25;color:#fff;font:700 14px Inter,system-ui,sans-serif;height:40px;padding:0 16px}</style>
 <script>
 /* Keeps the installed app up to date: checks for a new version when the app is opened or brought back, and every few minutes. */
-(function(){var BUILD="9df92621a2b0",shown=false;
+(function(){var BUILD="2fc2821e9e7e",shown=false;
 function busy(){var a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
 function apply(){try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()})}catch(e){}location.reload()}
 function offer(){if(shown)return;shown=true;var d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');d.innerHTML='<span>A new version of GariFix is ready.</span><button type="button">Update</button>';d.querySelector('button').onclick=apply;document.body.appendChild(d)}
