@@ -34,6 +34,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+input[inputmode=numeric][maxlength="4"]:focus::placeholder{color:transparent}
 </style>
 </head>
 <body class="blue">
@@ -1200,7 +1201,7 @@ setInterval(()=>{shareLoc(false);if(S.me&&['job','pjob','main'].includes(S.view)
 <style>.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:30;width:min(408px,calc(100% - 32px));background:#0E1116;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 24px rgba(11,26,94,.35);font:600 14px Inter,system-ui,sans-serif}.updbar button{margin-left:auto;border:0;border-radius:14px;background:#F46A25;color:#fff;font:700 14px Inter,system-ui,sans-serif;height:40px;padding:0 16px}</style>
 <script>
 /* Keeps the installed app up to date: checks for a new version when the app is opened or brought back, and every few minutes. */
-(function(){var BUILD="57338aae8c30",shown=false;
+(function(){var BUILD="3905f1e7564e",shown=false;
 function busy(){var a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
 function apply(){try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()})}catch(e){}location.reload()}
 function offer(){if(shown)return;shown=true;var d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');d.innerHTML='<span>A new version of GariFix is ready.</span><button type="button">Update</button>';d.querySelector('button').onclick=apply;document.body.appendChild(d)}
