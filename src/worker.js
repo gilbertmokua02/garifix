@@ -38,6 +38,11 @@ const SECURITY = {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const gm = url.pathname.match(/^\/go(?:\/([A-Za-z0-9-]{1,24}))?\/?$/);
+    if (gm) {
+      const u = new URL("/api/go", url); u.searchParams.set("from", gm[1] || url.searchParams.get("from") || "link"); if (url.searchParams.get("to")) u.searchParams.set("to", url.searchParams.get("to"));
+      return env.HUB.get(env.HUB.idFromName("main")).fetch(new Request(u, request));
+    }
     if (url.pathname.startsWith("/api/")) {
       const stub = env.HUB.get(env.HUB.idFromName("main"));
       return stub.fetch(request);

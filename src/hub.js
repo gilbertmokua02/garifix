@@ -76,6 +76,7 @@ export class HubCore {
     for (const c of ["pin TEXT", "pin_tries INTEGER NOT NULL DEFAULT 0", "pin_lock INTEGER NOT NULL DEFAULT 0", "sq TEXT", "sa TEXT", "sa_tries INTEGER NOT NULL DEFAULT 0", "sa_lock INTEGER NOT NULL DEFAULT 0"]) { try { this.sql.exec(`ALTER TABLE users ADD COLUMN ${c}`); } catch (e) { /* exists */ } }
     this.sql.exec(`CREATE TABLE IF NOT EXISTS visits(day TEXT NOT NULL, kind TEXT NOT NULL, vid TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(day, kind, vid))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS go_hits(day TEXT NOT NULL, src TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(day, src))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS pin_reqs(phone TEXT PRIMARY KEY, created INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS shop_reviews(sid TEXT NOT NULL, cid TEXT NOT NULL, stars INTEGER NOT NULL, text TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, PRIMARY KEY(sid,cid))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS shop_hits(sid TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(sid,day,kind))`);
@@ -115,6 +116,7 @@ export class HubCore {
     try {
       if (path === "/api/health") return json({ ok: true, sms: this.smsMode() !== "none" });
       if (path === "/api/push/key" && m === "GET") return json({ key: (await this.vapid()).pub });
+      if (path === "/api/go" && m === "GET") { const src = String(url.searchParams.get("from") || "link").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 24) || "link"; if (this.limit("go:" + ip + ":" + src, 20, 60 * MIN)) { const day = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); this.sql.exec(`INSERT INTO go_hits(day,src,n) VALUES(?,?,1) ON CONFLICT(day,src) DO UPDATE SET n=n+1`, day, src); } return new Response(null, { status: 302, headers: { location: (url.searchParams.get("to") === "site" ? "/site/" : "/") + "?ref=" + src, "cache-control": "no-store" } }); }
       if (path === "/api/visit" && m === "POST") { if (this.limit("visit:" + ip, 60, 60 * MIN)) { const b = await this.body(req); this.visit(b); } return json({ ok: true }); }
       if (path === "/api/otp/send" && m === "POST") return json(await this.otpSend(await this.body(req), ip));
       if (path === "/api/pin/check" && m === "POST") return json(this.pinCheck(await this.body(req), ip));
@@ -464,6 +466,7 @@ export class HubCore {
       week: { app: uniq(d7, "app"), site: uniq(d7, "site"), all: uniq(d7) }, month: { all: uniq(d30) },
       users: { total: cnt(`SELECT COUNT(*) AS n FROM users`), new7: cnt(`SELECT COUNT(*) AS n FROM users WHERE created>=?`, now - 7 * 864e5),
         clients: cnt(`SELECT COUNT(*) AS n FROM profiles WHERE role='customer'`), fundis: cnt(`SELECT COUNT(*) AS n FROM profiles WHERE role='provider'`), shops: cnt(`SELECT COUNT(*) AS n FROM profiles WHERE role='shop'`) },
+      sources: this.q(`SELECT src, SUM(n) AS n FROM go_hits WHERE day>=? GROUP BY src ORDER BY n DESC LIMIT 20`, d30),
       jobs: { week: cnt(`SELECT COUNT(*) AS n FROM requests WHERE created>=?`, now - 7 * 864e5), paid: cnt(`SELECT COUNT(*) AS n FROM requests WHERE status='paid'`), total: cnt(`SELECT COUNT(*) AS n FROM requests`) } };
   }
 
