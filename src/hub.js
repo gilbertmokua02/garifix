@@ -140,7 +140,7 @@ export class HubCore {
       if (path === "/api/sync" && m === "GET") return json({ sync: this.payload(uid) });
       if (path === "/api/logout" && m === "POST") { const h = req.headers.get("authorization") || ""; const tok = h.slice(7).trim(); this.sql.exec(`DELETE FROM sessions WHERE th=?`, await sha(tok)); return json({ ok: true }); }
       if (path === "/api/profile" && m === "POST") { const b = await this.body(req); const was = (this.profile(uid) || {}).role; this.profileSave(uid, b.data, b.mode === "set"); const p = this.profile(uid) || {}; if (p.role === "shop" && was !== "shop") this.notify(this.adminUids(), { title: "New shop joined", body: `${p.name || "A shop"} signed up. Check and verify them in Owner tools.`, tag: "newshop" });
-      if (p.role === "provider" && was !== "provider") this.notify(this.adminUids(), { title: "New fundi joined", body: `${p.name || "A fundi"} signed up as a fundi. They still need to send their ID.`, tag: "newfundi" }); return this.done(uid); }
+      if (p.role === "provider" && was !== "provider") this.notify(this.adminUids(), { title: "New expert joined", body: `${p.name || "An expert"} signed up as an expert. They still need to send their ID.`, tag: "newfundi" }); return this.done(uid); }
       if (path === "/api/admin/add-shop" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); this.addShop(b); return this.done(uid); }
       if (path === "/api/shop/review" && m === "POST") { const b = await this.body(req); this.shopReview(uid, b); return this.done(uid); }
       if (path === "/api/shop/hit" && m === "POST") { const b = await this.body(req); this.shopHit(uid, b); return json({ ok: true }); }
@@ -326,9 +326,9 @@ export class HubCore {
   }
   adminUids() { const ph = String(this.env.ADMIN_PHONES || "").split(/[\s,]+/).map(normPhone).filter(Boolean); return ph.length ? this.q(`SELECT id FROM users WHERE phone IN (${ph.map(() => "?").join(",")})`, ...ph).map(r => r.id) : []; }
   addFundi(b) {
-    const phone = normPhone(b.phone); if (!phone) throw bad("bad_phone", "Enter the fundi's Kenyan mobile number.");
+    const phone = normPhone(b.phone); if (!phone) throw bad("bad_phone", "Enter their Kenyan mobile number.");
     let u = this.one(`SELECT * FROM users WHERE phone=?`, phone); const now = Date.now();
-    if (u) { const p = this.profile(u.id); if (p && p.role === "provider") throw bad("exists", "That number already has a fundi account."); }
+    if (u) { const p = this.profile(u.id); if (p && p.role === "provider") throw bad("exists", "That number already has an expert account."); }
     else { u = { id: "u_" + rand(8), phone, created: now }; this.sql.exec(`INSERT INTO users(id,phone,created,pin_open) VALUES(?,?,?,1)`, u.id, phone, now); }
     this.profileSave(u.id, { role: "provider", name: b.name, services: b.services, areas: b.areas, workshop: b.workshop || "", extra: b.extra || [], callout: b.callout || 0, online: false }, true);
     const p = this.profile(u.id);
@@ -438,10 +438,10 @@ export class HubCore {
   }
   pushChange(prev, r) {
     if (prev === r.status) return;
-    const f = String(r.pname || "Your fundi").split(" ")[0], c = String(r.cname || "The driver").split(" ")[0];
+    const f = String(r.pname || "Your expert").split(" ")[0], c = String(r.cname || "The driver").split(" ")[0];
     const toC = { accepted: [`${f} accepted your request`, "Expect a call now. Confirm the call so they can set off."], enroute: [`${f} is on the way`, r.eta ? `About ${r.eta} minutes. Track them live in the app.` : "Track them live in the app."],
       arrived: [`${f} has arrived`, "Check their face and plate, then give your job code."], quoted: ["Your quote is ready", "Approve it before any work starts."],
-      completed: ["Work done", "Check your car, then pay your fundi."], open: ["Finding another fundi", "Your request is back with fundis nearby."] }[r.status];
+      completed: ["Work done", "Check your car, then pay."], open: ["Finding someone else", "Your request is back with experts nearby."] }[r.status];
     const toP = { approved: [`${c} approved your quote`, "You can start the work."], cashpending: [`${c} says they paid`, "Confirm the payment to close the job."],
       cancelled: [`${c} cancelled the job`, "No need to travel. Look out for the next one."] }[r.status];
     if (toC && prev !== undefined) this.notify([r.cid], { title: toC[0], body: toC[1], tag: "job-" + r.id, job: r.id });
@@ -478,7 +478,7 @@ export class HubCore {
     if (!d || typeof d !== "object") throw bad("bad_profile", "Could not read the profile.");
     const old = this.profile(uid) || {}; const p = isSet ? { verified: !!old.verified, createdAt: old.createdAt, photos: old.photos, avatar: old.avatar, idv: old.idv, suspended: old.suspended } : { ...old };
     const now = Date.now(); const has = k => Object.prototype.hasOwnProperty.call(d, k);
-    if (has("role")) { if (!["customer", "provider", "shop"].includes(d.role)) throw bad("bad_role", "Choose client, fundi or shop."); p.role = d.role; }
+    if (has("role")) { if (!["customer", "provider", "shop"].includes(d.role)) throw bad("bad_role", "Choose client, expert or shop."); p.role = d.role; }
     if (has("name")) p.name = str(d.name, 60);
     if (has("car")) p.car = str(d.car, 60);
     if (has("bio")) p.bio = longStr(d.bio, 300);
@@ -520,14 +520,14 @@ export class HubCore {
   }
   adminVerify(uid, b) {
     if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that.");
-    const p = this.profile(b.uid); if (!p) throw bad("not_found", "Fundi not found.");
+    const p = this.profile(b.uid); if (!p) throw bad("not_found", "Not found.");
     p.verified = !!b.verified;
     if (p.verified) { p.suspended = false; if (p.idv) p.idv = { ...p.idv, status: "verified", note: "", at: Date.now() }; }
     else { p.online = false; p.loc = null; if (b.reject && p.idv) p.idv = { ...p.idv, status: "rejected", note: longStr(b.note, 200) || "Please upload clearer photos.", at: Date.now() }; }
     this.saveProfile(b.uid, p);
   }
   idvSubmit(uid, b) {
-    const p = this.profile(uid); if (!p || p.role !== "provider") throw bad("not_fundi", "Only fundis can submit ID.");
+    const p = this.profile(uid); if (!p || p.role !== "provider") throw bad("not_fundi", "Only experts can submit ID.");
     if (p.verified) throw bad("already", "You're already verified.");
     const own = id => typeof id === "string" && /^p_[a-f0-9]{16}$/.test(id) && !!this.one(`SELECT id FROM photos WHERE id=? AND uid=? AND private=1`, id, uid);
     if (!own(b.idPhoto) || !own(b.selfie)) throw bad("bad_photos", "Add both photos: your ID and a selfie holding it.");
@@ -536,10 +536,10 @@ export class HubCore {
     for (const id of [old.idPhoto, old.selfie]) if (id && id !== b.idPhoto && id !== b.selfie) this.sql.exec(`DELETE FROM photos WHERE id=? AND uid=?`, id, uid);
     p.idv = { status: "pending", idPhoto: b.idPhoto, selfie: b.selfie, idName, at: Date.now(), note: "" };
     this.saveProfile(uid, p);
-    this.notify(this.adminUids(), { title: "Fundi ID to check", body: `${p.name || "A fundi"} sent their ID. Open Owner tools to verify them.`, tag: "idv" });
+    this.notify(this.adminUids(), { title: "ID to check", body: `${p.name || "An expert"} sent their ID. Open Owner tools to verify them.`, tag: "idv" });
   }
   reportCreate(uid, b) {
-    const pid = String(b.pid || ""); const p = this.profile(pid); if (!p || p.role !== "provider" || pid === uid) throw bad("not_found", "Fundi not found.");
+    const pid = String(b.pid || ""); const p = this.profile(pid); if (!p || p.role !== "provider" || pid === uid) throw bad("not_found", "Not found.");
     const reason = ["impostor", "theft", "unsafe", "overcharge", "noshow", "rude", "other"].includes(b.reason) ? b.reason : null; if (!reason) throw bad("bad_reason", "Choose what happened.");
     if (!this.limit("report:" + uid, 6, 60 * MIN)) throw new ApiError(429, "too_many", "Too many reports. Please contact customer care.");
     const jobId = /^r_[a-f0-9]{16}$/.test(String(b.job || "")) ? b.job : null;
@@ -548,7 +548,7 @@ export class HubCore {
     this.sql.exec(`INSERT INTO reports(id,by,pid,job,reason,note,created) VALUES(?,?,?,?,?,?,?)`, "rp_" + rand(8), uid, pid, jobId, reason, longStr(b.note, 300), Date.now());
     // serious reports from a real client of this fundi pause the fundi until an admin reviews
     if (hadJob && ["impostor", "theft", "unsafe"].includes(reason)) { p.suspended = true; p.online = false; p.loc = null; this.saveProfile(pid, p); }
-    // "this isn't my fundi": stop the job at once, no fee for the client
+    // "this isn't my expert": stop the job at once, no fee for the client
     if (job && job.cid === uid && reason === "impostor" && ["accepted", "enroute", "arrived", "quoted"].includes(job.status)) {
       Object.assign(job, { status: "cancelled", cancelReason: "impostor", noFee: true, updatedAt: Date.now() }); this.saveReq(job);
     }
@@ -602,8 +602,8 @@ export class HubCore {
   quoteSend(uid, b) {
     const r = this.getReq(String(b.id || "")); if (!r || r.kind !== "quote") throw bad("not_found", "That request no longer exists.");
     if (r.status !== "open" || Date.now() - r.createdAt > QUOTE_DAYS * 24 * 60 * MIN) throw new ApiError(409, "closed", "This request is closed.");
-    const me = this.profile(uid); if (!me || me.role !== "provider") throw new ApiError(403, "not_fundi", "Switch to fundi mode to send quotes.");
-    if (!me.verified || me.suspended) throw new ApiError(403, "not_verified", "Only verified fundis can send quotes.");
+    const me = this.profile(uid); if (!me || me.role !== "provider") throw new ApiError(403, "not_fundi", "Switch to work mode to send quotes.");
+    if (!me.verified || me.suspended) throw new ApiError(403, "not_verified", "Only verified experts can send quotes.");
     if (!(me.services || []).includes(r.service)) throw bad("not_service", "This isn't one of your services.");
     if (b.withdraw) { r.quotes = (r.quotes || []).filter(q => q.pid !== uid); r.updatedAt = Date.now(); this.saveReq(r); return; }
     const price = intIn(b.price, 100, 5000000); if (!price) throw bad("bad_price", "Enter your price in KSh.");
@@ -618,7 +618,7 @@ export class HubCore {
     if (r.cid !== uid) throw new ApiError(403, "not_yours", "Only the driver can accept a quote.");
     if (r.status !== "open") throw new ApiError(409, "closed", "This request is no longer open.");
     const q = (r.quotes || []).find(x => x.pid === b.pid); if (!q) throw bad("no_quote", "That quote was withdrawn.");
-    const me = this.profile(q.pid); const u = this.user(q.pid); if (!me || !me.verified || me.suspended) throw bad("unavailable", "That fundi is not available any more.");
+    const me = this.profile(q.pid); const u = this.user(q.pid); if (!me || !me.verified || me.suspended) throw bad("unavailable", "That expert is not available any more.");
     const prev = r.status; const now = Date.now();
     Object.assign(r, { status: "accepted", pid: q.pid, pname: me.name, pphone: localFmt(u.phone), pmpesa: me.mpesa || localFmt(u.phone), pplate: me.plate || "", callF: false, callC: false, acceptedAt: now, eta: null, agreed: { price: q.price, priceTo: q.priceTo, days: q.days, note: q.note }, updatedAt: now });
     this.saveReq(r); this.pushChange(prev, r);
@@ -633,7 +633,7 @@ export class HubCore {
     if (!SERVICES.includes(d.service)) throw bad("bad_service", "Choose a service.");
     const problem = str(d.problem, 80); if (!problem) throw bad("bad_problem", "Tell us the problem.");
     if (!AREAS.includes(d.area)) throw bad("bad_area", "Choose your area.");
-    const landmark = str(d.landmark, 120); if (!landmark) throw bad("bad_landmark", "Add a landmark so the fundi can find you.");
+    const landmark = str(d.landmark, 120); if (!landmark) throw bad("bad_landmark", "Add a landmark so they can find you.");
     const now = Date.now();
     const r = { id: "r_" + rand(8), cid: uid, cname: me.name, cphone: localFmt(u.phone), car: me.car || "", service: d.service, problem, custom: !!d.custom, area: d.area, landmark, note: longStr(d.note, 300), photos: (Array.isArray(d.photos) ? d.photos : []).filter(id => typeof id === "string" && !!this.one(`SELECT id FROM photos WHERE id=? AND uid=? AND private=0`, id, uid)).slice(0, 3),
       radius: RADII.includes(Number(d.radius)) ? Number(d.radius) : 5, status: "open", code: digits(4), createdAt: now, openedAt: now, updatedAt: now };
@@ -667,9 +667,9 @@ export class HubCore {
       const me = this.profile(uid);
       if (r.status !== "open") throw new ApiError(409, "taken", "Sorry, this job was just taken.");
       if (isC) throw nope("You can't accept your own request.");
-      if (!me || me.role !== "provider") throw nope("Switch to fundi mode to accept jobs.");
+      if (!me || me.role !== "provider") throw nope("Switch to work mode to accept jobs.");
       if (!me.online) throw nope("Go online to accept jobs.");
-      if (!me.verified || me.suspended) throw nope("Only verified fundis can accept jobs.");
+      if (!me.verified || me.suspended) throw nope("Only verified experts can accept jobs.");
       if ((r.released || []).includes(uid)) throw nope("You released this job earlier.");
       if (!((me.services || []).includes(r.service) || ((me.extra || []).length && r.custom))) throw nope("This job isn't one of your services.");
       if (now - (r.openedAt || r.createdAt) > 45 * MIN) throw nope("This request has expired.");
@@ -731,7 +731,7 @@ export class HubCore {
       if (!(isP && r.status === "cashpending")) throw nope(); patch = { status: "paid", paidAt: now };
     } else if (st === "disputed") {
       if (isC && r.status === "completed") { const note = longStr(d.disputeNote, 300); if (!note) throw bad("bad_note", "Tell us what went wrong."); patch = { status: "disputed", disputeNote: note }; }
-      else if (isP && r.status === "cashpending") patch = { status: "disputed", disputeNote: "Fundi says the payment was not received." };
+      else if (isP && r.status === "cashpending") patch = { status: "disputed", disputeNote: "The expert says the payment was not received." };
       else throw nope();
     } else throw nope();
     const prevStatus = r.status;
