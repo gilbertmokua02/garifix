@@ -363,6 +363,7 @@ function vPhone(){const saved=savedPhones();if(!S.phone&&saved[0]&&!S.phTouched)
  ${saved.length?`<div class="col" style="gap:6px"><span class="xs mut" style="font-weight:600">NUMBERS USED ON THIS PHONE</span><div class="chips">${saved.map(d=>`<span class="chip" style="padding:0;gap:0;${S.phone.replace(/\D/g,'')===d?'background:var(--tint);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue)':'box-shadow:inset 0 0 0 1.5px var(--line)'}"><button type="button" data-a="usePh" data-v="${d}" style="background:none;border:0;color:inherit;font:inherit;padding:8px 6px 8px 14px;cursor:pointer">+254 ${fmtPh(d)}</button><button type="button" data-a="forgetPh" data-v="${d}" aria-label="Forget +254 ${fmtPh(d)}" style="background:none;border:0;color:var(--mut);padding:8px 12px 8px 4px;cursor:pointer">${ic('x',14,2.4)}</button></span>`).join('')}</div></div>`:''}
  <div class="row xs mut" style="gap:8px">${ic('shield',16)}Your number is only shared with the fundi or client on your job.</div>
  <button class="btn" style="margin-top:14px" type="submit" ${S.pending?'disabled':''}>${S.pending?'Please wait…':'Continue'}</button></form>
+ <p class="xs mut" style="text-align:center;margin:14px 0 0">By continuing you agree to the <a class="link" href="/terms/" target="_blank" rel="noopener">Terms</a> and <a class="link" href="/privacy/" target="_blank" rel="noopener">Privacy policy</a>.</p>
  `}
 function vPin(){if(S.pinNew&&S.pin2&&window.GF_LIVE)return vSq();const nw=S.pinNew,cf=nw&&S.pin1;const t=nw?(cf?'Confirm your PIN':'Create a PIN'):'Enter your PIN';
  return `${head(t,'toPhone')}<p class="mut" style="margin:10px 0 4px">${nw?(cf?'Type the same 4 digits again.':'Choose 4 digits you will remember. You will use them every time you sign in.'):'Welcome back.'} <b style="color:var(--ink)">+254 ${esc(S.phone)}</b></p>
@@ -842,6 +843,7 @@ function vHelp(){const P=S.me?.role==='provider';const L=(P?S.reqs.filter(r=>r.p
  <div class="card col" style="margin-top:16px;gap:6px;background:var(--warnbg,#FFF1E9)"><div style="font-weight:700">${ic('shield',16,2.4)} Stay safe</div><div class="sm">Share your job code only once the fundi is with you. Wait in a safe place off the road. In an emergency or accident, call <a href="tel:999" style="font-weight:700">999</a> or <a href="tel:112" style="font-weight:700">112</a>.</div></div>
  ${waCard('Join our feedback group','Share ideas and get GariFix news on WhatsApp')}
  ${invCard()}
+ <p class="xs mut" style="text-align:center;margin-top:18px"><a class="link" href="/privacy/" target="_blank" rel="noopener">Privacy policy</a> · <a class="link" href="/terms/" target="_blank" rel="noopener">Terms of use</a></p>
  <p class="demo" style="margin-top:18px">GariFix customer care · Thika, Kenya</p>`}
 /* shared */
 function vAccount(){const m=S.me;return `${headTab('Account')}
@@ -1248,7 +1250,7 @@ setInterval(()=>{shareLoc(false);if(S.me&&['job','pjob','main'].includes(S.view)
 <style>.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:30;width:min(408px,calc(100% - 32px));background:#0E1116;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 24px rgba(11,26,94,.35);font:600 14px Inter,system-ui,sans-serif}.updbar button{margin-left:auto;border:0;border-radius:14px;background:#F46A25;color:#fff;font:700 14px Inter,system-ui,sans-serif;height:40px;padding:0 16px}</style>
 <script>
 /* Keeps the installed app up to date: checks for a new version when the app is opened or brought back, and every few minutes. */
-(function(){var BUILD="a03ecc9f712d",shown=false;
+(function(){var BUILD="53632ad903f6",shown=false;
 function busy(){var a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
 function apply(){try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()})}catch(e){}location.reload()}
 function offer(){if(shown)return;shown=true;var d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');d.innerHTML='<span>A new version of GariFix is ready.</span><button type="button">Update</button>';d.querySelector('button').onclick=apply;document.body.appendChild(d)}
