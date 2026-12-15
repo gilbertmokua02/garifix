@@ -151,6 +151,8 @@ export class HubCore {
       if (path === "/api/shop/review" && m === "POST") { const b = await this.body(req); this.shopReview(uid, b); return this.done(uid); }
       if (path === "/api/shop/hit" && m === "POST") { const b = await this.body(req); this.shopHit(uid, b); return json({ ok: true }); }
       if (path === "/api/admin/add-fundi" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); this.addFundi(b); return this.done(uid); }
+      if (path === "/api/admin/fee" && m === "POST") { const b = await this.body(req); this.adminFee(uid, b); return this.done(uid); }
+      if (path === "/api/admin/paid" && m === "POST") { const b = await this.body(req); this.adminPaid(uid, b); return this.done(uid); }
       if (path === "/api/admin/verify" && m === "POST") { const b = await this.body(req); this.adminVerify(uid, b); return this.done(uid); }
       if (path === "/api/quote" && m === "POST") { const b = await this.body(req); this.quoteSend(uid, b); return this.done(uid); }
       if (path === "/api/quote/accept" && m === "POST") { const b = await this.body(req); this.quoteAccept(uid, b); return this.done(uid); }
@@ -440,7 +442,7 @@ export class HubCore {
     // live location counts only if shared in the last 30 minutes (experts who move around rely on it)
     const near = (p) => (p.areas || []).includes(r.area) || (p.loc && r.loc && Date.now() - (p.loc.at || 0) <= 30 * MIN && hav(p.loc, r.loc) <= (r.radius || 5));
     const fundis = this.q(`SELECT uid, data FROM profiles WHERE role='provider'`).map(x => ({ ...JSON.parse(x.data), uid: x.uid }))
-      .filter(p => p.uid !== r.cid && p.online && p.verified && !p.suspended && canDo(p, r) && near(p));
+      .filter(p => p.uid !== r.cid && p.online && p.verified && !p.suspended && canDo(p, r) && near(p) && !this.unpaid(p));
     this.notify(fundis.map(p => p.uid), { title: "New job near you", body: `${r.problem} · ${r.area}`, tag: "job-" + r.id, job: r.id });
   }
   pushChange(prev, r) {
@@ -469,12 +471,14 @@ export class HubCore {
     let sent = 0;
     for (const r of this.q(`SELECT uid, data FROM profiles WHERE role IN ('provider','shop')`)) {
       let p; try { p = JSON.parse(r.data); } catch (e) { continue; } if (!p.createdAt) continue;
+      if ((p.paidUntil || 0) > this.freeEnd(p.createdAt)) continue;
       const end = this.freeEnd(p.createdAt), left = end - now, day = new Date(end + 3 * 3600e3).toISOString().slice(0, 10);
       const fmt = new Date(end + 3 * 3600e3).toLocaleDateString("en-KE", { day: "numeric", month: "short", timeZone: "UTC" });
       const step = left <= 0 ? null : left <= 864e5 ? "1" : left <= 14 * 864e5 ? "14" : null; if (!step) continue;
       const k = "fw" + step + ":" + r.uid; if (this.one(`SELECT v FROM kv WHERE k=?`, k)) continue;
       this.sql.exec(`INSERT INTO kv(k,v) VALUES(?,?)`, k, day);
-      this.notify([r.uid], step === "1" ? { title: "Your free months end tomorrow", body: "A small monthly fee applies from " + fmt + " to keep getting jobs. Open GariFix for details." } : { title: "2 weeks left of your free months", body: "GariFix is free for you until " + fmt + ". After that a small monthly fee applies." });
+      const fa = this.fee().amount, feeTxt = fa > 0 ? "the fee is KSh " + fa + " a month" : "a small monthly fee applies";
+      this.notify([r.uid], step === "1" ? { title: "Your free months end tomorrow", body: "From " + fmt + " " + feeTxt + " to keep getting jobs. Open GariFix for details." } : { title: "2 weeks left of your free months", body: "GariFix is free for you until " + fmt + ". After that " + feeTxt + "." });
       sent++;
     }
     return sent;
@@ -483,6 +487,11 @@ export class HubCore {
     const vid = /^[a-z0-9]{8,32}$/.test(String(b.vid || "")) ? b.vid : null; if (!vid) return;
     const plat = ["android", "iphone", "computer", "other"].includes(b.plat) ? b.plat : "other"; const now = Date.now();
     this.sql.exec(`INSERT INTO installs(vid,uid,plat,first,last,opens) VALUES(?,?,?,?,?,1) ON CONFLICT(vid) DO UPDATE SET last=excluded.last, opens=opens+1, plat=excluded.plat, uid=COALESCE(excluded.uid, installs.uid)`, vid, uid || null, plat, now, now);
+  }
+  billing() {
+    return this.q(`SELECT p.uid, p.data, u.phone FROM profiles p JOIN users u ON u.id=p.uid WHERE p.role IN ('provider','shop')`).map(x => { const p = JSON.parse(x.data);
+      return { uid: x.uid, name: p.name || "", role: p.role, phone: localFmt(x.phone), free: this.freeEnd(p.createdAt || Date.now()), paidUntil: p.paidUntil || 0, due: this.dueOf(p), unpaid: this.unpaid(p), last: (p.payLog || []).slice(-1)[0] || null }; })
+      .sort((a, b) => a.due - b.due);
   }
   installList() {
     return this.q(`SELECT i.uid, i.plat, i.first, i.last, i.opens, u.phone, p.data FROM installs i LEFT JOIN users u ON u.id=i.uid LEFT JOIN profiles p ON p.uid=i.uid ORDER BY i.last DESC LIMIT 200`).map(r => { let d = {}; try { d = r.data ? JSON.parse(r.data) : {}; } catch (e) {}
@@ -509,7 +518,7 @@ export class HubCore {
   ownedPhoto(uid, id) { return typeof id === "string" && /^p_[a-f0-9]{16}$/.test(id) && !!this.one(`SELECT id FROM photos WHERE id=? AND uid=?`, id, uid); }
   profileSave(uid, d, isSet) {
     if (!d || typeof d !== "object") throw bad("bad_profile", "Could not read the profile.");
-    const old = this.profile(uid) || {}; const p = isSet ? { verified: !!old.verified, createdAt: old.createdAt, photos: old.photos, avatar: old.avatar, idv: old.idv, suspended: old.suspended } : { ...old };
+    const old = this.profile(uid) || {}; const p = isSet ? { verified: !!old.verified, createdAt: old.createdAt, photos: old.photos, avatar: old.avatar, idv: old.idv, suspended: old.suspended, paidUntil: old.paidUntil } : { ...old };
     const now = Date.now(); const has = k => Object.prototype.hasOwnProperty.call(d, k);
     if (has("role")) { if (!["customer", "provider", "shop"].includes(d.role)) throw bad("bad_role", "Choose client, expert or shop."); p.role = d.role; }
     if (has("name")) p.name = str(d.name, 60);
@@ -539,6 +548,7 @@ export class HubCore {
     if (!p.role) p.role = "customer";
     if (p.role === "shop") { p.online = false; if (!(p.shopTypes || []).length) throw bad("incomplete", "Choose what your shop sells."); if (!(p.areas || []).length) throw bad("incomplete", "Choose where your shop is."); }
     if (p.role === "provider" && p.online) {
+      if (!old.online && this.unpaid(p)) throw new ApiError(402, "fee_due", this.payMsg());
       if (!((p.services || []).length || (p.extra || []).length) || (!(p.areas || []).length && !p.roam)) throw bad("incomplete", "Add your services and areas before going online.");
       if (old.suspended) throw new ApiError(403, "suspended", "Your account is paused while we review a report. Contact GariFix customer care.");
       if (!old.verified) throw new ApiError(403, "not_verified", "Get verified first: upload your ID and a selfie in Account. We check it before you can take jobs.");
@@ -551,6 +561,25 @@ export class HubCore {
       if (!keep.has(id)) this.sql.exec(`DELETE FROM photos WHERE id=? AND uid=?`, id, uid);
     }
     this.saveProfile(uid, p);
+  }
+  // ---------- monthly fee for experts and shops (drivers are free). Off until the admin sets an amount.
+  fee() { try { const r = this.one(`SELECT v FROM kv WHERE k='fee'`); return r ? JSON.parse(r.v) : { amount: 0, till: "" }; } catch (e) { return { amount: 0, till: "" }; } }
+  dueOf(p) { return Math.max(this.freeEnd(p.createdAt || Date.now()), p.paidUntil || 0); }
+  unpaid(p, now = Date.now()) { return !!p && (p.role === "provider" || p.role === "shop") && this.fee().amount > 0 && now > this.dueOf(p) + 5 * 864e5; }
+  payMsg() { const f = this.fee(); return `Your free months are over. Pay KSh ${f.amount} to ${f.till ? "Till " + f.till : "GariFix"} to keep getting jobs, then call 0726 354 988.`; }
+  adminFee(uid, b) {
+    if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that.");
+    const amount = intIn(b.amount, 0, 100000) ?? 0, till = str(b.till, 20).replace(/[^0-9 ]/g, "").trim();
+    this.sql.exec(`INSERT INTO kv(k,v) VALUES('fee',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, JSON.stringify({ amount, till }));
+  }
+  adminPaid(uid, b) {
+    if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that.");
+    const p = this.profile(b.uid); if (!p || !["provider", "shop"].includes(p.role)) throw bad("not_found", "Not found.");
+    const months = [-1, 1, 3, 6, 12].includes(+b.months) ? +b.months : 0; if (!months) throw bad("bad_months", "Choose how many months.");
+    const d = new Date(months > 0 ? Math.max(Date.now(), this.dueOf(p)) : (p.paidUntil || 0)); if (!d.getTime() && months < 0) return;
+    d.setUTCMonth(d.getUTCMonth() + months); p.paidUntil = months < 0 && d.getTime() <= this.freeEnd(p.createdAt || 0) ? 0 : d.getTime();
+    p.payLog = [...(p.payLog || []), { at: Date.now(), months }].slice(-24);
+    this.saveProfile(b.uid, p);
   }
   adminVerify(uid, b) {
     if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that.");
@@ -706,6 +735,7 @@ export class HubCore {
       if (!me.verified || me.suspended) throw nope("Only verified experts can accept jobs.");
       if ((r.released || []).includes(uid)) throw nope("You released this job earlier.");
       if (!canDo(me, r)) throw nope("This job isn't one of your services.");
+      if (this.unpaid(me)) throw new ApiError(402, "fee_due", this.payMsg());
       if (now - (r.openedAt || r.createdAt) > 45 * MIN) throw nope("This request has expired.");
       if (this.activeFor("pid", uid).filter(x => x.status !== "disputed").length >= 2) throw nope("Finish your current jobs first (2 at a time).");
       const u = this.user(uid);
@@ -799,7 +829,8 @@ export class HubCore {
     const providers = this.q(`SELECT p.uid, p.data, u.phone FROM profiles p JOIN users u ON u.id=p.uid WHERE p.role='provider'`).map(x => ({ ...JSON.parse(x.data), uid: x.uid, phone: localFmt(x.phone) })).map(p => this.viewProvider(p, uid, admin));
     const requests = this.q(`SELECT data FROM requests ORDER BY created DESC LIMIT 400`).map(x => this.viewReq(JSON.parse(x.data), uid, admin));
     const shops = this.q(`SELECT p.uid, p.data, u.phone FROM profiles p JOIN users u ON u.id=p.uid WHERE p.role='shop'`).map(x => ({ ...JSON.parse(x.data), uid: x.uid, phone: localFmt(x.phone) })).map(p => this.viewShop(p, uid, admin));
-    return { uid, admin, me, phone: u ? localFmt(u.phone) : "", providers, requests, shops, ...(admin ? { stats: this.stats(), installs: this.installList(), pinReqs: this.q(`SELECT phone, created FROM pin_reqs ORDER BY created DESC LIMIT 30`).map(r => ({ phone: localFmt(r.phone), created: r.created })) } : {}), hasSq: !!(u && u.sq), at: Date.now() };
+    const fee = this.fee(); const shopsOut = admin ? shops : shops.filter(s => s.uid === uid || !this.unpaid(this.profile(s.uid)));
+    return { uid, admin, me: me ? { ...me, payLog: undefined } : null, fee: fee.amount > 0 ? fee : null, phone: u ? localFmt(u.phone) : "", providers, requests, shops: shopsOut, ...(admin ? { feeCfg: fee, billing: this.billing(), stats: this.stats(), installs: this.installList(), pinReqs: this.q(`SELECT phone, created FROM pin_reqs ORDER BY created DESC LIMIT 30`).map(r => ({ phone: localFmt(r.phone), created: r.created })) } : {}), hasSq: !!(u && u.sq), at: Date.now() };
   }
   broadcast() {
     for (const ws of this.sockets.list()) {
