@@ -437,7 +437,8 @@ export class HubCore {
     this.defer(run);
   }
   pushNewJob(r) {
-    const near = (p) => (p.areas || []).includes(r.area) || (p.loc && r.loc && hav(p.loc, r.loc) <= (r.radius || 5));
+    // live location counts only if shared in the last 30 minutes (experts who move around rely on it)
+    const near = (p) => (p.areas || []).includes(r.area) || (p.loc && r.loc && Date.now() - (p.loc.at || 0) <= 30 * MIN && hav(p.loc, r.loc) <= (r.radius || 5));
     const fundis = this.q(`SELECT uid, data FROM profiles WHERE role='provider'`).map(x => ({ ...JSON.parse(x.data), uid: x.uid }))
       .filter(p => p.uid !== r.cid && p.online && p.verified && !p.suspended && canDo(p, r) && near(p));
     this.notify(fundis.map(p => p.uid), { title: "New job near you", body: `${r.problem} · ${r.area}`, tag: "job-" + r.id, job: r.id });
@@ -530,6 +531,7 @@ export class HubCore {
     if (has("owner")) p.owner = str(d.owner, 60);
     if (has("spot")) { const sp = d.spot; p.spot = sp && Number.isFinite(+sp.lat) && Number.isFinite(+sp.lng) && Math.abs(+sp.lat) <= 90 && Math.abs(+sp.lng) <= 180 ? { lat: +(+sp.lat).toFixed(5), lng: +(+sp.lng).toFixed(5) } : null; }
     if (has("online")) p.online = !!d.online;
+    if (has("roam")) p.roam = !!d.roam;
     if (has("loc")) p.loc = d.loc ? cleanLoc(d.loc, now) : null;
     if (has("photos")) p.photos = (Array.isArray(d.photos) ? d.photos : []).map(x => x && x.id).filter(id => this.ownedPhoto(uid, id)).slice(0, 6).map(id => ({ id, at: ((old.photos || []).find(o => o.id === id) || {}).at || now }));
     if (has("avatar")) p.avatar = this.ownedPhoto(uid, d.avatar) ? d.avatar : "";
@@ -537,7 +539,7 @@ export class HubCore {
     if (!p.role) p.role = "customer";
     if (p.role === "shop") { p.online = false; if (!(p.shopTypes || []).length) throw bad("incomplete", "Choose what your shop sells."); if (!(p.areas || []).length) throw bad("incomplete", "Choose where your shop is."); }
     if (p.role === "provider" && p.online) {
-      if (!((p.services || []).length || (p.extra || []).length) || !(p.areas || []).length) throw bad("incomplete", "Add your services and areas before going online.");
+      if (!((p.services || []).length || (p.extra || []).length) || (!(p.areas || []).length && !p.roam)) throw bad("incomplete", "Add your services and areas before going online.");
       if (old.suspended) throw new ApiError(403, "suspended", "Your account is paused while we review a report. Contact GariFix customer care.");
       if (!old.verified) throw new ApiError(403, "not_verified", "Get verified first: upload your ID and a selfie in Account. We check it before you can take jobs.");
     }
@@ -785,7 +787,7 @@ export class HubCore {
   }
   viewProvider(p, uid, admin) {
     const o = { id: p.uid, role: p.role, name: p.name, services: p.services || [], extra: p.extra || [], areas: p.areas || [], callout: p.callout || 0, bio: p.bio || "", years: p.years || "",
-      workshop: p.workshop || "", hours: p.hours || null, photos: p.photos || [], avatar: p.avatar || "", verified: !!p.verified, online: !!p.online, createdAt: p.createdAt };
+      workshop: p.workshop || "", hours: p.hours || null, photos: p.photos || [], avatar: p.avatar || "", verified: !!p.verified, online: !!p.online, roam: !!p.roam, createdAt: p.createdAt };
     if (p.online && p.loc) o.loc = p.loc;
     if (p.suspended) o.suspended = true;
     if (admin) { o.phone = p.phone; o.plate = p.plate || ""; o.idv = p.idv || null; o.reports = this.q(`SELECT id,reason,note,job,created,done FROM reports WHERE pid=? ORDER BY created DESC LIMIT 20`, p.uid); }
