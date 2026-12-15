@@ -6,6 +6,9 @@ import { makeVapid, sendPush } from "./push.js";
 export const AREAS = ["Thika Town CBD","Section 9","Blue Post / Chania","Makongeni","Kiandutu","Landless","Ngoingwa","Kiganjo","Thika Superhighway","Witeithie","Gatuanyaga","Gatundu","Juja","Ruiru"];
 export const SERVICES = ["mechanic","towing","tyres","battery","electrical","mobile","body","wrap","tuning"];
 export const SHOP_TYPES = ["parts","tuning","cars"];
+export const QUOTE_SVC = ["wrap","tuning"];
+const BUDGETS = ["u10","10-30","30-80","80+"], WHENS = ["week","month","asking"], WHERES = ["shop","me"];
+const QUOTE_DAYS = 7;
 const RADII = [5, 10, 20, 40];
 const ETAS = [10, 20, 30, 45];
 const ACTIVE = ["open","accepted","enroute","arrived","quoted","approved","completed","cashpending","disputed"];
@@ -141,6 +144,8 @@ export class HubCore {
       if (path === "/api/shop/hit" && m === "POST") { const b = await this.body(req); this.shopHit(uid, b); return json({ ok: true }); }
       if (path === "/api/admin/add-fundi" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); this.addFundi(b); return this.done(uid); }
       if (path === "/api/admin/verify" && m === "POST") { const b = await this.body(req); this.adminVerify(uid, b); return this.done(uid); }
+      if (path === "/api/quote" && m === "POST") { const b = await this.body(req); this.quoteSend(uid, b); return this.done(uid); }
+      if (path === "/api/quote/accept" && m === "POST") { const b = await this.body(req); this.quoteAccept(uid, b); return this.done(uid); }
       if (path === "/api/requests" && m === "POST") { const b = await this.body(req); const id = this.reqCreate(uid, b.data); return this.done(uid, { id }); }
       const rm = path.match(/^\/api\/requests\/(r_[a-f0-9]{16})$/);
       if (rm && m === "POST") { const b = await this.body(req); this.reqUpdate(uid, rm[1], b.data || {}); return this.done(uid); }
@@ -571,11 +576,54 @@ export class HubCore {
 
   // ---------- requests
   activeFor(field, uid) { return this.q(`SELECT data FROM requests WHERE ${field}=? AND status IN (${ACTIVE.map(() => "?").join(",")})`, uid, ...ACTIVE).map(r => JSON.parse(r.data)); }
+  quoteCreate(uid, d) {
+    const me = this.profile(uid); const u = this.user(uid);
+    if (!me || !me.name) throw bad("no_profile", "Set up your account first.");
+    if (!this.limit("req:" + uid, 10, 60 * MIN)) throw new ApiError(429, "too_many", "Too many requests. Please wait a while.");
+    if (this.q(`SELECT data FROM requests WHERE cid=? AND status='open'`, uid).map(x => JSON.parse(x.data)).filter(r => r.kind === "quote").length >= 3) throw new ApiError(409, "too_many_quotes", "You already have 3 open quote requests. Close one first.");
+    const items = [...new Set((Array.isArray(d.items) ? d.items : []).map(x => str(x, 50)).filter(Boolean))].slice(0, 8);
+    if (!items.length) throw bad("bad_items", "Choose what you want done.");
+    const carModel = str(d.carModel, 60); if (!carModel) throw bad("bad_car", "Add your car's make, model and year.");
+    if (!AREAS.includes(d.area)) throw bad("bad_area", "Choose your area.");
+    const where = WHERES.includes(d.where) ? d.where : "shop"; const now = Date.now();
+    const r = { id: "r_" + rand(8), kind: "quote", cid: uid, cname: me.name, cphone: localFmt(u.phone), car: carModel, carModel, service: d.service, problem: items.join(", "), items, custom: false, area: d.area,
+      landmark: where === "me" ? (str(d.landmark, 120) || d.area) : "Driver will bring the car", where, budget: BUDGETS.includes(d.budget) ? d.budget : "", when: WHENS.includes(d.when) ? d.when : "asking", note: longStr(d.note, 300),
+      photos: (Array.isArray(d.photos) ? d.photos : []).filter(id => typeof id === "string" && !!this.one(`SELECT id FROM photos WHERE id=? AND uid=?`, id, uid)).slice(0, 3), radius: 40, quotes: [], status: "open", code: digits(4), createdAt: now, openedAt: now, updatedAt: now };
+    this.saveReq(r);
+    const fundis = this.q(`SELECT uid, data FROM profiles WHERE role='provider'`).map(x => ({ ...JSON.parse(x.data), uid: x.uid })).filter(p => p.uid !== uid && p.verified && !p.suspended && (p.services || []).includes(r.service));
+    this.notify(fundis.map(p => p.uid), { title: "New quote request", body: `${r.problem} · ${r.carModel}`, tag: "job-" + r.id, job: r.id });
+    return r.id;
+  }
+  quoteSend(uid, b) {
+    const r = this.getReq(String(b.id || "")); if (!r || r.kind !== "quote") throw bad("not_found", "That request no longer exists.");
+    if (r.status !== "open" || Date.now() - r.createdAt > QUOTE_DAYS * 24 * 60 * MIN) throw new ApiError(409, "closed", "This request is closed.");
+    const me = this.profile(uid); if (!me || me.role !== "provider") throw new ApiError(403, "not_fundi", "Switch to fundi mode to send quotes.");
+    if (!me.verified || me.suspended) throw new ApiError(403, "not_verified", "Only verified fundis can send quotes.");
+    if (!(me.services || []).includes(r.service)) throw bad("not_service", "This isn't one of your services.");
+    if (b.withdraw) { r.quotes = (r.quotes || []).filter(q => q.pid !== uid); r.updatedAt = Date.now(); this.saveReq(r); return; }
+    const price = intIn(b.price, 100, 5000000); if (!price) throw bad("bad_price", "Enter your price in KSh.");
+    const days = intIn(b.days, 1, 90) || 1; const now = Date.now();
+    const q = { pid: uid, pname: me.name, price, priceTo: intIn(b.priceTo, price, 5000000) || null, days, note: longStr(b.note, 200), at: now };
+    const had = (r.quotes || []).some(x => x.pid === uid);
+    r.quotes = [...(r.quotes || []).filter(x => x.pid !== uid), q].slice(-20); r.updatedAt = now; this.saveReq(r);
+    if (!had) this.notify([r.cid], { title: "New quote", body: `${String(me.name).split(" ")[0]} quoted KSh ${price.toLocaleString("en-KE")} for ${r.problem}`, tag: "job-" + r.id, job: r.id });
+  }
+  quoteAccept(uid, b) {
+    const r = this.getReq(String(b.id || "")); if (!r || r.kind !== "quote") throw bad("not_found", "That request no longer exists.");
+    if (r.cid !== uid) throw new ApiError(403, "not_yours", "Only the driver can accept a quote.");
+    if (r.status !== "open") throw new ApiError(409, "closed", "This request is no longer open.");
+    const q = (r.quotes || []).find(x => x.pid === b.pid); if (!q) throw bad("no_quote", "That quote was withdrawn.");
+    const me = this.profile(q.pid); const u = this.user(q.pid); if (!me || !me.verified || me.suspended) throw bad("unavailable", "That fundi is not available any more.");
+    const prev = r.status; const now = Date.now();
+    Object.assign(r, { status: "accepted", pid: q.pid, pname: me.name, pphone: localFmt(u.phone), pmpesa: me.mpesa || localFmt(u.phone), pplate: me.plate || "", callF: false, callC: false, acceptedAt: now, eta: null, agreed: { price: q.price, priceTo: q.priceTo, days: q.days, note: q.note }, updatedAt: now });
+    this.saveReq(r); this.pushChange(prev, r);
+  }
   reqCreate(uid, d) {
+    if (d && QUOTE_SVC.includes(d.service) && d.kind === "quote") return this.quoteCreate(uid, d);
     if (!d || typeof d !== "object") throw bad("bad_request", "Could not read the request.");
     const me = this.profile(uid); const u = this.user(uid);
     if (!me || !me.name) throw bad("no_profile", "Set up your account first.");
-    if (this.activeFor("cid", uid).length) throw new ApiError(409, "active_exists", "You already have an active request. Open it from Home.");
+    if (this.activeFor("cid", uid).filter(x => !(x.kind === "quote" && x.status === "open")).length) throw new ApiError(409, "active_exists", "You already have an active request. Open it from Home.");
     if (!this.limit("req:" + uid, 10, 60 * MIN)) throw new ApiError(429, "too_many", "Too many requests. Please wait a while.");
     if (!SERVICES.includes(d.service)) throw bad("bad_service", "Choose a service.");
     const problem = str(d.problem, 80); if (!problem) throw bad("bad_problem", "Tell us the problem.");
@@ -692,6 +740,7 @@ export class HubCore {
       radius: r.radius, createdAt: r.createdAt, openedAt: r.openedAt, updatedAt: r.updatedAt, lateCancel: !!r.lateCancel, unreachable: r.unreachable || 0,
       released: r.released || [], noPenalty: r.noPenalty || [], photos: r.status === "open" ? (r.photos || []) : [], rating: r.rating || null, review: r.review || "", reviewedAt: r.reviewedAt || null, cancelReason: r.cancelReason || null, recommend: typeof r.recommend === "boolean" ? r.recommend : null };
     if (r.status === "open") { o.problem = r.problem; o.landmark = r.landmark; o.note = r.note; o.car = r.car; if (r.loc) o.loc = { lat: Math.round(r.loc.lat * 100) / 100, lng: Math.round(r.loc.lng * 100) / 100 }; }
+    if (r.kind === "quote") { Object.assign(o, { kind: "quote", items: r.items, carModel: r.carModel, budget: r.budget, when: r.when, where: r.where, nquotes: (r.quotes || []).length }); const mine = (r.quotes || []).find(q => q.pid === uid); if (mine) o.myQuote = mine; }
     return o;
   }
   viewProvider(p, uid, admin) {
