@@ -54,6 +54,10 @@ function unb64(s) { const bin = atob(s); const a = new Uint8Array(bin.length); f
 const JSONH = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: JSONH });
 
+// jump-start requests also go to mechs, auto electricians and tow trucks (they carry jumper cables)
+const JUMP_ALSO = ["mechanic", "mobile", "electrical", "towing"];
+const canDo = (p, r) => (p.services || []).includes(r.service) || ((p.extra || []).length && r.custom) || (r.service === "battery" && /jump/i.test(String(r.problem || "")) && (p.services || []).some(s => JUMP_ALSO.includes(s)));
+
 export class HubCore {
   // sql: { exec(query, ...binds) -> cursor with toArray() }
   // sockets: { list() -> [ws], accept(ws, attachment) }
@@ -435,7 +439,7 @@ export class HubCore {
   pushNewJob(r) {
     const near = (p) => (p.areas || []).includes(r.area) || (p.loc && r.loc && hav(p.loc, r.loc) <= (r.radius || 5));
     const fundis = this.q(`SELECT uid, data FROM profiles WHERE role='provider'`).map(x => ({ ...JSON.parse(x.data), uid: x.uid }))
-      .filter(p => p.uid !== r.cid && p.online && p.verified && !p.suspended && ((p.services || []).includes(r.service) || ((p.extra || []).length && r.custom)) && near(p));
+      .filter(p => p.uid !== r.cid && p.online && p.verified && !p.suspended && canDo(p, r) && near(p));
     this.notify(fundis.map(p => p.uid), { title: "New job near you", body: `${r.problem} · ${r.area}`, tag: "job-" + r.id, job: r.id });
   }
   pushChange(prev, r) {
@@ -699,7 +703,7 @@ export class HubCore {
       if (!me.online) throw nope("Go online to accept jobs.");
       if (!me.verified || me.suspended) throw nope("Only verified experts can accept jobs.");
       if ((r.released || []).includes(uid)) throw nope("You released this job earlier.");
-      if (!((me.services || []).includes(r.service) || ((me.extra || []).length && r.custom))) throw nope("This job isn't one of your services.");
+      if (!canDo(me, r)) throw nope("This job isn't one of your services.");
       if (now - (r.openedAt || r.createdAt) > 45 * MIN) throw nope("This request has expired.");
       if (this.activeFor("pid", uid).filter(x => x.status !== "disputed").length >= 2) throw nope("Finish your current jobs first (2 at a time).");
       const u = this.user(uid);
