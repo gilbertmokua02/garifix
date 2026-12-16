@@ -35,6 +35,7 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 input[inputmode=numeric][maxlength="4"]:focus::placeholder{color:transparent}
+#netBar{position:fixed;top:0;left:0;right:0;z-index:9999;background:#0E1116;color:#fff;font:600 13px/1.3 Inter,system-ui,sans-serif;text-align:center;padding:calc(env(safe-area-inset-top,0px) + 7px) 12px 7px}
 </style>
 </head>
 <body class="blue">
@@ -157,9 +158,19 @@ var state=null,listeners=new Set(),ws=null,pollT=null,pingT=null,backoff=1000,sy
 function fire(){listeners.forEach(function(f){try{f()}catch(e){console.error(e)}})}
 function apply(s){if(!s||(state&&s.at&&state.at&&s.at<state.at))return;state=s;fire()}
 function clearSession(){token=null;uid=null;state=null;try{sessionStorage.removeItem(TK);sessionStorage.removeItem(UK);localStorage.removeItem(TK);localStorage.removeItem(UK);localStorage.removeItem(TK+'-at')}catch(e){}if(ws){try{ws.close()}catch(e){}ws=null}}
+var netOk=true;function netSet(ok){if(ok===netOk)return;netOk=ok;try{dispatchEvent(new CustomEvent('gf-net',{detail:{ok:ok}}))}catch(e){}}
+function rid(){var a='abcdefghijklmnopqrstuvwxyz0123456789',o='';for(var i=0;i<20;i++)o+=a[Math.floor(Math.random()*36)];return o}
+var wait=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
 async function api(path,opts){opts=opts||{};var h={Accept:'application/json'};if(token)h.Authorization='Bearer '+token;var body=opts.body;
  if(opts.json!==undefined){h['Content-Type']='application/json';body=JSON.stringify(opts.json)}else if(opts.type){h['Content-Type']=opts.type}
- var r;try{r=await fetch('/api'+path,{method:opts.method||(body!==undefined?'POST':'GET'),headers:h,body:body,cache:'no-store'})}catch(e){throw{code:'unavailable',reason:'offline',message:'No connection. Check your internet and try again.'}}
+ var method=opts.method||(body!==undefined?'POST':'GET');if(method==='POST')h['X-Idem']=opts.idem||rid();
+ var tries=1+(opts.retries===undefined?2:opts.retries),slow=body!==undefined&&typeof body!=='string',r=null;
+ for(var n=0;n<tries;n++){if(n)await wait(n===1?1500:4000);
+  var ac=typeof AbortController!=='undefined'?new AbortController():null,tm=ac?setTimeout(function(){ac.abort()},slow?60000:20000):0;
+  try{r=await fetch('/api'+path,{method:method,headers:h,body:body,cache:'no-store',signal:ac?ac.signal:undefined})}catch(e){r=null}
+  clearTimeout(tm);if(r&&!(r.status===502||r.status===503||r.status===504))break}
+ if(!r){netSet(false);throw{code:'unavailable',reason:'offline',message:'No connection. Check your internet and try again.'}}
+ netSet(true);
  var j=null;try{j=await r.json()}catch(e){}
  if(r.status===401&&token){clearSession();try{if(!sessionStorage.getItem('gf-401')){sessionStorage.setItem('gf-401','1');location.reload()}}catch(e){}}
  if(!r.ok||!j||j.error)throw{code:r.status>=500?'unavailable':'invalid_argument',reason:(j&&j.error)||('http_'+r.status),message:(j&&j.message)||'Something went wrong. Please try again.',retryIn:j&&j.retryIn,triesLeft:j&&j.triesLeft};
@@ -173,6 +184,7 @@ function connect(){if(!token||ws)return;try{ws=new WebSocket((location.protocol=
  ws.onerror=function(){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&token){sync();if(!ws)connect()}});
 addEventListener('online',function(){if(token){sync();if(!ws)connect()}});
+window.GF_RID=rid;
 function snap(id,d){return{id:id,exists:!!d,data:function(){return d},metadata:{fromCache:false,hasPendingWrites:false}}}
 function listen(build,cb){var f=function(){if(state)cb(build())};listeners.add(f);if(state)setTimeout(f,0);else sync();return function(){listeners.delete(f)}}
 function qsnap(list){var docs=list.map(function(x){var d=Object.assign({},x);var id=d.id;return snap(id,d)});return{docs:docs,size:docs.length,empty:!docs.length,docChanges:function(){return[]},metadata:{fromCache:false}}}
@@ -194,7 +206,7 @@ function coll(name){var q={where:function(){return q},orderBy:function(){return 
   onSnapshot:function(cb){return listen(function(){return qsnap(name==='profiles'?state.providers:state.requests)},cb)},
   get:async function(){await sync();return qsnap(name==='profiles'?state.providers:state.requests)},
   doc:function(id){return docRef(name+'/'+id)},
-  add:async function(v){var j=await api('/'+name,{json:{data:v}});return{id:j.id}}};return q}
+  add:async function(v,o){var j=await api('/'+name,{json:{data:v},idem:o&&o.idem,retries:o&&o.retries});return{id:j.id}}};return q}
 var db={doc:docRef,collection:coll};
 var user={id:async function(){if(!token)return null;var s=await sync();if(!token)return null;return uid},
  isOwner:async function(){if(!state)await sync();return !!(state&&state.admin)},can:async function(){return true},canEdit:async function(){return !!(state&&state.admin)}};
@@ -547,6 +559,7 @@ function vSetup(){
  </form>`}
 
 /* customer */
+function outboxHome(){const h=vHome();if(!S.outbox)return h;const i=h.indexOf('<!--/hero-->');return i<0?outboxCard()+h:h.slice(0,i)+outboxCard()+h.slice(i)}
 function vHome(){
  const a=active(),on=S.provs.filter(p=>p.online).length;
  const h=new Date().getHours(),g=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
@@ -555,7 +568,7 @@ function vHome(){
  <div style="position:relative"><span class="badge" style="background:rgba(255,255,255,.16);color:#fff"><span style="width:8px;height:8px;border-radius:4px;background:#5BE38A"></span>${on} expert${on===1?'':'s'} online in Thika</span>
  <h2 class="t" style="font-size:34px;line-height:1.05;margin-top:12px">Stuck on<br>the road?</h2><p style="margin:6px 0 18px;color:#DCE3FF;font-size:15px;max-width:80%">Send one request and verified experts nearby can accept it.</p>
  ${a?`<button class="btn" data-a="openJob" data-v="${esc(a.id)}" style="background:#fff;color:#2340D0;font-weight:700">Follow your request</button>`:`<button class="btn or" data-a="newReq" data-v="mechanic">Get help now</button><div class="row" style="gap:8px;margin-top:10px"><button data-a="newReq" data-v="battery|0" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:rgba(255,255,255,.14);color:#fff;font-weight:700;font-size:13px;padding:10px 4px;border-radius:16px">${ic('battery',18,2.2)}Won't start</button><button data-a="newReq" data-v="tyres|0" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:rgba(255,255,255,.14);color:#fff;font-weight:700;font-size:13px;padding:10px 4px;border-radius:16px">${ic('tyre',18,2.2)}Flat tyre</button><button data-a="newReq" data-v="towing|1" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:rgba(255,255,255,.14);color:#fff;font-weight:700;font-size:13px;padding:10px 4px;border-radius:16px">${ic('truck',18,2.2)}Need a tow</button></div>`}</div></div>
- <div style="height:16px"></div>
+ <div style="height:16px"></div><!--/hero-->
  ${a?`<button class="card row" data-a="openJob" data-v="${esc(a.id)}" style="width:100%;border:0;text-align:left;margin-bottom:12px;box-shadow:inset 0 0 0 2px var(--blue)"><div class="ico">${ic('route')}</div><div style="flex:1"><div style="font-weight:600">${esc(SL[a.service]||'Request')} · ${esc(STEPL[a.status])}</div><div class="xs mut">${esc(a.area)} · tap to follow</div></div>${ic('back',20)}</button>`:''}
  ${pushCard()} <div class="row sp" style="margin:24px 4px 12px"><h2 class="h2">Services</h2><span class="xs mut">Thika area</span></div>
  <div class="grid3">${SERVICES.map(s=>`<button class="tile" data-a="newReq" data-v="${s.k}" ${a?'disabled':''}><span class="ico">${ic(s.i)}</span>${s.l}</button>`).join('')}</div>
@@ -798,13 +811,22 @@ const PLAT=IOS?'iphone':/android/i.test(navigator.userAgent)?'android':/windows|
 function pingInstall(force){try{if(!window.GF_LIVE||!GF_LIVE.install||!(STANDALONE||force))return;const k='gf-inst-'+(S.uid||'');if(!force&&sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');GF_LIVE.install(PLAT)}catch(e){}}
 window.addEventListener('appinstalled',()=>pingInstall(true));
 async function pushSubNow(){try{if(!PUSH_OK()||Notification.permission!=='granted')return null;const reg=await navigator.serviceWorker.ready;return await reg.pushManager.getSubscription()}catch(e){return null}}
-async function checkPush(){const sub=await pushSubNow();const on=!!sub;if(sub&&S.uid){try{await GF_LIVE.pushSub(sub.toJSON())}catch(e){}}if(S.pushOn!==on){S.pushOn=on;render()}}
-function pushCard(){if(!LIVE()||S.pushOn)return'';let hide=false;try{hide=localStorage.getItem('gf-push-hide')==='1'}catch(e){}if(hide)return'';
+const isPro=()=>!!S.me&&(S.me.role==='provider'||S.me.role==='shop');
+const pushOptOut=()=>{try{return localStorage.getItem('gf-push-off')==='1'}catch(e){return false}};
+async function pushEnable(quiet){if(!PUSH_OK())return false;try{const perm=Notification.permission==='granted'?'granted':await Notification.requestPermission();if(perm!=='granted'){if(!quiet)toast('Alerts not allowed. You can turn them on later in Account.');render();return false}
+ const reg=await navigator.serviceWorker.ready;const key=await GF_LIVE.pushKey();const raw=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((key.length+3)%4)),c=>c.charCodeAt(0));
+ let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});await GF_LIVE.pushSub(sub.toJSON());S.pushOn=true;render();return true}catch(e){if(!quiet)toast('Could not turn on alerts on this phone. Try again later.');return false}}
+/* experts and shops: job alerts are on by default; they can switch them off in Account */
+function autoPush(){if(S._apBusy||S.pushOn||!isPro()||!LIVE()||!PUSH_OK()||pushOptOut()||!S.uid)return;const p=Notification.permission;if(p==='denied')return;
+ if(p==='granted'){S._apBusy=true;pushEnable(true).finally(()=>{S._apBusy=false});return}
+ if(S._apArmed)return;S._apArmed=true;const go1=()=>{removeEventListener('pointerdown',go1,true);if(S.pushOn||pushOptOut()||!isPro())return;S._apBusy=true;pushEnable(true).then(ok=>{if(ok)toast('Job alerts are on. You can turn them off in Account.')}).finally(()=>{S._apBusy=false})};addEventListener('pointerdown',go1,true)}
+async function checkPush(){const sub=await pushSubNow();const on=!!sub;if(sub&&S.uid){try{await GF_LIVE.pushSub(sub.toJSON())}catch(e){}}if(S.pushOn!==on){S.pushOn=on;render()}autoPush()}
+function pushCard(){if(!LIVE()||S.pushOn||(isPro()&&pushOptOut()))return'';let hide=false;try{hide=!isPro()&&localStorage.getItem('gf-push-hide')==='1'}catch(e){}if(hide)return'';
  const P=S.me?.role==='provider';const why=P?'Get new jobs near you on your phone, even when GariFix is closed.':'Know the moment your expert accepts, is on the way or arrives, even when GariFix is closed.';
  if(!PUSH_OK()&&!(IOS&&!STANDALONE))return'';
  return `<div class="card col" style="gap:10px;margin:12px 0;box-shadow:inset 0 0 0 2px var(--blue)"><div class="row" style="gap:12px"><span class="ico" style="background:var(--blue);color:#fff">${ic('bolt',20,2.2)}</span><div style="flex:1"><div style="font-weight:700">Turn on job alerts</div><div class="xs mut">${why}</div></div></div>
  ${IOS&&!STANDALONE?`<div class="sm">On iPhone, first add GariFix to your Home Screen: tap <b>Share</b>, then <b>Add to Home Screen</b>. Open it from there and turn on alerts.</div>`:Notification.permission==='denied'?`<div class="sm">Alerts are blocked for this site. Open your browser settings, find GariFix under Notifications, and allow them.</div>`:`<button class="btn" data-a="pushOn">Turn on alerts</button>`}
- <button class="link" data-a="pushHide" style="font-size:13px;color:var(--mut);padding:0">Not now</button></div>`}
+ ${isPro()?'':`<button class="link" data-a="pushHide" style="font-size:13px;color:var(--mut);padding:0">Not now</button>`}</div>`}
 const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],DAY_ORDER=[1,2,3,4,5,6,0];
 const HOURS_OPTS=Array.from({length:48},(_,i)=>String(Math.floor(i/2)).padStart(2,'0')+':'+(i%2?'30':'00'));
 const t12=v=>{const[h,m]=v.split(':').map(Number);return `${h%12||12}${m?':'+String(m).padStart(2,'0'):''} ${h<12?'am':'pm'}`};
@@ -1039,14 +1061,25 @@ function navHtml(){const P=S.me.role==='provider';const tabs=S.me.role==='shop'?
  return tabs.map(([k,l,i])=>`<button data-a="tab" data-v="${k}" ${S.tab===k?'aria-current="page"':`aria-label="${l}"`}>${ic(i,22)}${S.tab===k?l:''}</button>`).join('')}
 
 let deferred=false;
+const OB_KEY='gf-outbox';
+function obLoad(){try{const o=JSON.parse(localStorage.getItem(OB_KEY)||'null');if(o&&o.uid===S.uid&&Date.now()-o.at<2*3600e3)return o}catch(e){}return null}
+function obSave(o){S.outbox=o;try{o?localStorage.setItem(OB_KEY,JSON.stringify(o)):localStorage.removeItem(OB_KEY)}catch(e){}}
+function outboxCard(){const o=S.outbox;if(!o)return'';return `<div class="card" role="status" style="margin:0 0 14px;box-shadow:inset 0 0 0 1.5px var(--blue)"><b>Waiting for network</b><p class="sm mut" style="margin:4px 0 12px">Your request (${esc(o.data.problem)}) is saved. It will send by itself as soon as you are back online.</p><div class="row" style="gap:8px"><button class="btn sm" data-a="obSend" style="flex:1"${S.obBusy?' disabled':''}>${S.obBusy?'Sending…':'Try now'}</button><button class="btn ghost sm" data-a="obCancel" style="flex:1;box-shadow:inset 0 0 0 1.5px var(--line)">Cancel request</button></div></div>`}
+async function obFlush(manual){const o=S.outbox;if(!o||S.obBusy||!window.GF_LIVE)return;S.obBusy=true;if(manual)render();
+ try{const ref=await db.collection('requests').add(o.data,{idem:o.idem,retries:manual?1:0});obSave(null);S.obBusy=false;S.jobId=ref.id;toast('Your request was sent');go('job')}
+ catch(e){S.obBusy=false;if(e&&e.reason==='offline'){if(manual){toast('Still no network. We will keep trying.');render()}return}obSave(null);render();fail(e)}}
+setInterval(()=>{if(S.outbox&&navigator.onLine!==false)obFlush()},10000);
+function netBar(down){let b=document.getElementById('netBar');if(down&&!b){b=document.createElement('div');b.id='netBar';b.setAttribute('role','status');b.textContent='No connection. GariFix will keep trying.';document.body.appendChild(b)}else if(!down&&b)b.remove()}
+addEventListener('gf-net',e=>{netBar(!e.detail.ok);if(e.detail.ok)obFlush()});
+addEventListener('offline',()=>netBar(true));addEventListener('online',()=>{netBar(false);obFlush()});
 function render(){
  const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('#app')&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&S._live){deferred=true;return}
  S._live=false;deferred=false;
- const v=S.view;let h='';
+ const v=S.view;let h='';if(S.uid&&S.outbox===undefined)S.outbox=obLoad();if(S.uid&&!S.pushOn&&!S._apArmed&&isPro())setTimeout(autoPush,0);
  if(v==='boot')return;
  if(v==='offline')h=vOffline();else if(v==='onboard')h=vOnboard();else if(v==='phone')h=vPhone();else if(v==='role')h=vRole();else if(v==='code')h=vCode();else if(v==='reset')h=vReset();else if(v==='setup')h=vSetup();
  else if(v==='shop')h=vShopView();else if(v==='request')h=vRequest();else if(v==='fprofile')h=vProfile();else if(v==='help')h=vHelp();else if(v==='idv')h=vIdv();else if(v==='guide')h=vGuide();else if(v==='job')h=vJob();else if(v==='pjob')h=vPJob();
- else if(v==='main'){const t=S.tab;h=t==='admin'&&S.owner?vAdmin():t==='account'?vAccount():t==='shops'?vShops():S.me.role==='shop'?vMyShop():S.me.role==='provider'?(t==='earn'?vEarn():vJobs()):(t==='activity'?vActivity():t==='fundis'?vFundis():vHome())}
+ else if(v==='main'){const t=S.tab;h=t==='admin'&&S.owner?vAdmin():t==='account'?vAccount():t==='shops'?vShops():S.me.role==='shop'?vMyShop():S.me.role==='provider'?(t==='earn'?vEarn():vJobs()):(t==='activity'?vActivity():t==='fundis'?vFundis():outboxHome())}
  document.body.classList.toggle('blue',['onboard','boot'].includes(v));
  $('#app').innerHTML=h;
  try{mountMap()}catch(e){}
@@ -1103,10 +1136,8 @@ async function act(a,v){
  case 'pinDismiss':{try{await GF_LIVE.pinDismiss('0'+v.replace(/\D/g,''));render()}catch(e){toast(e.message||'Could not remove')}break}
  case 'pinReset':{const el=$('#rpPh');const ph=(el&&el.value||'').replace(/\D/g,'');if(ph.length<9){toast('Enter the phone number');return}if(!confirm('Reset the PIN for '+ph+'? They will be signed out and must create a new PIN.'))return;try{await GF_LIVE.pinReset(ph);el.value='';toast('PIN reset. Ask them to sign in again and create a new PIN.')}catch(e){toast(e.message||'Could not reset')}break}
  case 'help':go('help');break;
- case 'pushOn':{if(!PUSH_OK())break;try{const perm=await Notification.requestPermission();if(perm!=='granted'){toast('Alerts not allowed. You can turn them on later in Account.');render();break}
-  const reg=await navigator.serviceWorker.ready;const key=await GF_LIVE.pushKey();const raw=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((key.length+3)%4)),c=>c.charCodeAt(0));
-  let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});await GF_LIVE.pushSub(sub.toJSON());S.pushOn=true;render();toast('Alerts are on');GF_LIVE.pushTest().catch(()=>{})}catch(e){toast('Could not turn on alerts on this phone. Try again later.')}break}
- case 'pushOff':{try{const sub=await pushSubNow();if(sub){await GF_LIVE.pushUnsub(sub.endpoint).catch(()=>{});await sub.unsubscribe()}}catch(e){}S.pushOn=false;render();toast('Alerts are off');break}
+ case 'pushOn':{try{localStorage.removeItem('gf-push-off')}catch(e){}const ok=await pushEnable();if(ok){toast('Alerts are on');GF_LIVE.pushTest().catch(()=>{})}break}
+ case 'pushOff':{try{localStorage.setItem('gf-push-off','1')}catch(e){}try{const sub=await pushSubNow();if(sub){await GF_LIVE.pushUnsub(sub.endpoint).catch(()=>{});await sub.unsubscribe()}}catch(e){}S.pushOn=false;render();toast(isPro()?'Job alerts are off. You will not hear about new jobs near you.':'Alerts are off');break}
  case 'pushHide':try{localStorage.setItem('gf-push-hide','1')}catch(e){}render();break;
  case 'guide':S.guideRole=null;go('guide');break;
  case 'guideRole':S.guideRole=v;render();break;
@@ -1203,6 +1234,8 @@ async function act(a,v){
  case 'demoReset':if(window.GF_DEMO){if(S.cc!=='reset'){S.cc='reset';toast('Tap Reset again to delete all demo data');break}GF_DEMO.reset()}break;
  case 'edit':startSetup();break;
  case 'switch':case 'switchTo':{const to=a==='switchTo'?v:(S.me.role==='provider'?'customer':'provider');if(to==='provider'&&!(S.me.services||[]).length){startSetup('provider')}else if(to==='shop'&&!(S.me.shopTypes||[]).length){startSetup('shop')}else{try{await db.doc('profiles/'+S.uid).update({role:to,online:false});S.tab=homeTab(to);S.view='main';render();toast(to==='provider'?'Logged in as an expert':to==='shop'?'Logged in as a shop':'Logged in as a client')}catch(e){fail(e)}}break}
+ case 'obSend':obFlush(true);break;
+ case 'obCancel':obSave(null);toast('Request cancelled');render();break;
  case 'delAsk':S.delOpen=!S.delOpen;render();break;
  case 'delGo':if(window.GF_LIVE){try{try{const sub=await pushSubNow();if(sub)await sub.unsubscribe()}catch(e){}await GF_LIVE.deleteAccount();try{localStorage.removeItem('gf-tour')}catch(e){}toast('Your account was deleted');setTimeout(()=>location.reload(),900)}catch(e){toast(e.message||'Could not delete your account')}break}S.delOpen=false;toast('Your account was deleted');S.signedOut=true;S.phone='';S.phTouched=false;S.code='';S.slide=0;go('onboard');break;
  case 'signout':if(window.GF_LIVE){try{const sub=await pushSubNow();if(sub){await GF_LIVE.pushUnsub(sub.endpoint).catch(()=>{});await sub.unsubscribe()}}catch(e){}await GF_LIVE.logout();location.reload();break}S.signedOut=true;S.phone='';S.phTouched=false;S.code='';S.slide=0;go('onboard');break;
@@ -1294,7 +1327,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const id=e.targe
   S.pending=true;render();try{const ref=await db.collection('requests').add({kind:'quote',service:s.service,items,carModel:car.slice(0,60),area:s.area,landmark:String(s.landmark||'').trim().slice(0,120),where:s.where||'shop',budget:s.budget||'',when:s.when||'month',note:String(s.note||'').trim().slice(0,300),photos:(s.photos||[]).slice(0,3),status:'open',createdAt:Date.now(),openedAt:Date.now(),updatedAt:Date.now()});S.pending=false;S.jobId=ref.id;S.sel.photos=[];S.sel.items=[];go('job');toast('Sent. Experts will send you quotes.')}catch(err){S.pending=false;fail(err)}return}
  if(e.target.classList&&e.target.classList.contains('fQS')){const f=e.target,price=+String(f.price.value).replace(/\D/g,''),days=+String(f.days.value).replace(/\D/g,'')||1;if(price<100){toast('Enter your price in KSh');return}try{await GF_LIVE.quote({id:f.dataset.id,price,days,note:f.note.value.trim()});S.qEdit=null;toast('Quote sent')}catch(err){toast(err.message||'Could not send')}return}
  if(id==='fReq'){const s=S.sel;const prob=s.problem===OTHER?String(s.custom||'').trim().slice(0,80):s.problem;if(!prob){toast('Type the problem in a few words');return}if(!s.area){toast('Choose your area');return}if(!s.landmark.trim()){toast('Add a landmark so the expert can find you');return}
-  S.pending=true;render();try{const ref=await db.collection('requests').add({cid:S.uid,cname:S.me.name,cphone:S.me.phone,car:S.me.car||'',service:s.service,problem:prob,custom:s.problem===OTHER,...(GEO.ok&&S.myLoc&&s.useGps!==false&&Date.now()-S.myLoc.at<180000?{loc:{lat:+S.myLoc.lat.toFixed(5),lng:+S.myLoc.lng.toFixed(5),acc:S.myLoc.acc||0}}:{}),radius:s.radius||5,area:s.area,landmark:s.landmark.trim().slice(0,120),note:s.note.trim().slice(0,300),photos:(s.photos||[]).slice(0,3),status:'open',code:String(1000+Math.floor(Math.random()*9000)),createdAt:Date.now(),openedAt:Date.now(),updatedAt:Date.now()});S.pending=false;S.jobId=ref.id;S.sel.photos=[];go('job')}catch(err){S.pending=false;fail(err)}}
+  S.pending=true;render();const rq={cid:S.uid,cname:S.me.name,cphone:S.me.phone,car:S.me.car||'',service:s.service,problem:prob,custom:s.problem===OTHER,...(GEO.ok&&S.myLoc&&s.useGps!==false&&Date.now()-S.myLoc.at<180000?{loc:{lat:+S.myLoc.lat.toFixed(5),lng:+S.myLoc.lng.toFixed(5),acc:S.myLoc.acc||0}}:{}),radius:s.radius||5,area:s.area,landmark:s.landmark.trim().slice(0,120),note:s.note.trim().slice(0,300),photos:(s.photos||[]).slice(0,3),status:'open',code:String(1000+Math.floor(Math.random()*9000)),createdAt:Date.now(),openedAt:Date.now(),updatedAt:Date.now()},idem=window.GF_RID?GF_RID():String(Date.now());try{const ref=await db.collection('requests').add(rq,{idem});S.pending=false;S.jobId=ref.id;S.sel.photos=[];go('job')}catch(err){S.pending=false;if(err&&err.reason==='offline'&&window.GF_LIVE){obSave({uid:S.uid,at:Date.now(),idem,data:rq});S.sel.photos=[];S.view='main';S.tab='home';render();scrollTo(0,0);toast('No network. Your request is saved and will send by itself.');return}fail(err)}}
  if(id==='fMove'){const r=S.reqs.find(x=>x.id===S.jobId);const ar=($('#mar')||{}).value,lm=String(($('#mlm')||{}).value||'').trim();if(!r)return;if(!lm){toast('Add a landmark');return}
   S.moveEdit=false;await upd(r.id,{area:ar,landmark:lm.slice(0,120),callF:false,callC:true,moved:true});toast('Location updated. Your '+tradeOf(r.service)+' needs to confirm the new spot.')}
  if(id==='fArrive'){const v=($('#jc')||{}).value||'';const r=S.reqs.find(x=>x.id===S.jobId);if(!r)return;
@@ -1347,7 +1380,7 @@ setInterval(()=>{shareLoc(false);if(S.me&&['job','pjob','main'].includes(S.view)
 <style>.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:30;width:min(408px,calc(100% - 32px));background:#0E1116;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 24px rgba(11,26,94,.35);font:600 14px Inter,system-ui,sans-serif}.updbar button{margin-left:auto;border:0;border-radius:14px;background:#F46A25;color:#fff;font:700 14px Inter,system-ui,sans-serif;height:40px;padding:0 16px}</style>
 <script>
 /* Keeps the installed app up to date: checks for a new version when the app is opened or brought back, and every few minutes. */
-(function(){var BUILD="c598a0f88a9e",shown=false;
+(function(){var BUILD="9bf661a51ff2",shown=false;
 function busy(){var a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
 function apply(){try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()})}catch(e){}location.reload()}
 function offer(){if(shown)return;shown=true;var d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');d.innerHTML='<span>A new version of GariFix is ready.</span><button type="button">Update</button>';d.querySelector('button').onclick=apply;document.body.appendChild(d)}

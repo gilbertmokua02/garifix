@@ -80,6 +80,7 @@ export class HubCore {
     for (const c of ["pin TEXT", "pin_tries INTEGER NOT NULL DEFAULT 0", "pin_lock INTEGER NOT NULL DEFAULT 0", "sq TEXT", "sa TEXT", "sa_tries INTEGER NOT NULL DEFAULT 0", "sa_lock INTEGER NOT NULL DEFAULT 0", "pin_open INTEGER NOT NULL DEFAULT 0"]) { try { this.sql.exec(`ALTER TABLE users ADD COLUMN ${c}`); } catch (e) { /* exists */ } }
     this.sql.exec(`CREATE TABLE IF NOT EXISTS visits(day TEXT NOT NULL, kind TEXT NOT NULL, vid TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(day, kind, vid))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS idem(k TEXT PRIMARY KEY, st INTEGER NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS go_hits(day TEXT NOT NULL, src TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(day, src))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS installs(vid TEXT PRIMARY KEY, uid TEXT, plat TEXT NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL, opens INTEGER NOT NULL DEFAULT 1)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS pin_reqs(phone TEXT PRIMARY KEY, created INTEGER NOT NULL)`);
@@ -116,6 +117,19 @@ export class HubCore {
 
   // ---------- HTTP entry
   async handle(req) {
+    const idem = req.method === "POST" && req.headers.get("x-idem");
+    if (!idem || !/^[A-Za-z0-9_-]{8,40}$/.test(idem)) return this.handle0(req);
+    const k = await sha((req.headers.get("authorization") || "") + "|" + new URL(req.url).pathname + "|" + idem);
+    const hit = this.one(`SELECT st, body FROM idem WHERE k=?`, k);
+    if (hit) return new Response(hit.body, { status: hit.st, headers: JSONH });
+    const res = await this.handle0(req);
+    if (res.status < 500 && res.status !== 429 && res.status !== 401 && (res.headers.get("content-type") || "").includes("json")) {
+      const now = Date.now(); this.sql.exec(`INSERT OR REPLACE INTO idem(k,st,body,at) VALUES(?,?,?,?)`, k, res.status, await res.clone().text(), now);
+      if (Math.random() < 0.05) this.sql.exec(`DELETE FROM idem WHERE at<?`, now - 6 * 3600e3);
+    }
+    return res;
+  }
+  async handle0(req) {
     const url = new URL(req.url); const path = url.pathname; const m = req.method; if (url.hostname && url.hostname !== "localhost") this.otpHost = url.hostname;
     const ip = req.headers.get("cf-connecting-ip") || "local";
     try {
