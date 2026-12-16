@@ -144,6 +144,7 @@ export class HubCore {
       if (!this.limit("u:" + uid, 240, MIN)) throw new ApiError(429, "slow_down", "Too many actions. Please wait a moment.");
 
       if (path === "/api/sync" && m === "GET") return json({ sync: this.payload(uid) });
+      if (path === "/api/account/delete" && m === "POST") { this.accountDelete(uid); return json({ ok: true }); }
       if (path === "/api/logout" && m === "POST") { const h = req.headers.get("authorization") || ""; const tok = h.slice(7).trim(); this.sql.exec(`DELETE FROM sessions WHERE th=?`, await sha(tok)); return json({ ok: true }); }
       if (path === "/api/profile" && m === "POST") { const b = await this.body(req); const was = (this.profile(uid) || {}).role; this.profileSave(uid, b.data, b.mode === "set"); const p = this.profile(uid) || {}; if (p.role === "shop" && was !== "shop") this.notify(this.adminUids(), { title: "New shop joined", body: `${p.name || "A shop"} signed up. Check and verify them in Owner tools.`, tag: "newshop" });
       if (p.role === "provider" && was !== "provider") this.notify(this.adminUids(), { title: "New expert joined", body: `${p.name || "An expert"} signed up as an expert. They still need to send their ID.`, tag: "newfundi" }); return this.done(uid); }
@@ -554,7 +555,7 @@ export class HubCore {
       if (!old.verified) throw new ApiError(403, "not_verified", "Get verified first: upload your ID and a selfie in Account. We check it before you can take jobs.");
     }
     if (!p.online) p.loc = null;
-    p.createdAt = p.createdAt || now; p.verified = !!old.verified; p.idv = old.idv; p.suspended = !!old.suspended;
+    p.createdAt = p.createdAt || this.priorStart(uid) || now; p.verified = !!old.verified; p.idv = old.idv; p.suspended = !!old.suspended;
     // remove photos this person no longer uses
     const keep = new Set([...(p.photos || []).map(x => x.id), p.avatar, p.idv && p.idv.idPhoto, p.idv && p.idv.selfie].filter(Boolean));
     for (const id of new Set([...(old.photos || []).map(x => x.id), old.avatar].filter(Boolean))) {
@@ -643,6 +644,23 @@ export class HubCore {
   }
 
   // ---------- requests
+  goneKey(phone) { let h = 2166136261; for (const c of "gf|" + phone) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return "gone:" + h.toString(36); }
+  priorStart(uid) { const u = this.one(`SELECT phone FROM users WHERE id=?`, uid); const r = u && this.one(`SELECT v FROM kv WHERE k=?`, this.goneKey(u.phone)); return r ? +r.v || 0 : 0; }
+  accountDelete(uid) {
+    if (this.activeFor("cid", uid).length || this.activeFor("pid", uid).length) throw bad("active_job", "Finish or cancel your current job first, then delete your account.");
+    const u = this.one(`SELECT phone FROM users WHERE id=?`, uid); const p = this.profile(uid) || {};
+    if (u && p.createdAt && (p.role === "provider" || p.role === "shop")) this.sql.exec(`INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, this.goneKey(u.phone), String(p.createdAt));
+    for (const r of this.q(`SELECT id, cid, pid, data FROM requests WHERE cid=? OR pid=?`, uid, uid)) {
+      let d; try { d = JSON.parse(r.data); } catch (e) { continue; }
+      if (r.cid === uid) Object.assign(d, { cname: "Deleted user", cphone: "", car: "", carModel: "", landmark: "", note: "", photos: [], loc: null });
+      if (r.pid === uid) Object.assign(d, { pname: "Deleted expert", pphone: "", pmpesa: "", pplate: "" });
+      this.sql.exec(`UPDATE requests SET data=? WHERE id=?`, JSON.stringify(d), r.id);
+    }
+    for (const s of [`DELETE FROM profiles WHERE uid=?`, `DELETE FROM sessions WHERE uid=?`, `DELETE FROM push_subs WHERE uid=?`, `DELETE FROM photos WHERE uid=?`, `DELETE FROM shop_reviews WHERE cid=? OR sid=?`, `DELETE FROM shop_hits WHERE sid=?`, `DELETE FROM reports WHERE by=?`, `UPDATE installs SET uid=NULL WHERE uid=?`, `DELETE FROM kv WHERE k IN ('fw1:'||?, 'fw14:'||?)`, `DELETE FROM users WHERE id=?`]) {
+      const n = (s.match(/\?/g) || []).length; this.sql.exec(s, ...Array(n).fill(uid));
+    }
+    if (u) { this.sql.exec(`DELETE FROM otps WHERE phone=?`, u.phone); this.sql.exec(`DELETE FROM pin_reqs WHERE phone=?`, u.phone); }
+  }
   activeFor(field, uid) { return this.q(`SELECT data FROM requests WHERE ${field}=? AND status IN (${ACTIVE.map(() => "?").join(",")})`, uid, ...ACTIVE).map(r => JSON.parse(r.data)); }
   quoteCreate(uid, d) {
     const me = this.profile(uid); const u = this.user(uid);
