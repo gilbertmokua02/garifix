@@ -444,7 +444,7 @@ export class HubCore {
     for (const x of mine.slice(5)) this.sql.exec(`DELETE FROM push_subs WHERE endpoint=?`, x.endpoint);
   }
   notify(uids, msg) {
-    const list = [...new Set(uids.filter(Boolean))]; if (!list.length) return;
+    if (!msg) return; const list = [...new Set(uids.filter(Boolean))]; if (!list.length) return;
     const subs = this.q(`SELECT endpoint,uid,p256dh,auth FROM push_subs WHERE uid IN (${list.map(() => "?").join(",")})`, ...list);
     if (!subs.length) return;
     const subject = "https://" + (this.otpHost || "garifix.garifix.workers.dev");
@@ -462,7 +462,13 @@ export class HubCore {
     const near = (p) => areaNear(p.areas, r.area, r.radius || 5) || (p.loc && r.loc && Date.now() - (p.loc.at || 0) <= 30 * MIN && hav(p.loc, r.loc) <= (r.radius || 5));
     const fundis = this.q(`SELECT uid, data FROM profiles WHERE role='provider'`).map(x => ({ ...JSON.parse(x.data), uid: x.uid }))
       .filter(p => p.uid !== r.cid && p.online && p.verified && !p.suspended && canDo(p, r) && near(p) && !this.unpaid(p));
-    this.notify(fundis.map(p => p.uid), { title: "New job near you", body: `${r.problem} · ${r.area}`, tag: "job-" + r.id, job: r.id });
+    this.notify(fundis.map(p => p.uid), { title: "New job near you", body: `${r.problem} · ${r.area}`, tag: "job-" + r.id, job: r.id, alarm: true });
+    if (!fundis.length) {
+      // nobody online nearby: also tell verified experts nearby who are offline, so the driver isn't left waiting
+      const off = this.q(`SELECT uid, data FROM profiles WHERE role='provider'`).map(x => ({ ...JSON.parse(x.data), uid: x.uid }))
+        .filter(p => p.uid !== r.cid && !p.online && p.verified && !p.suspended && canDo(p, r) && areaNear(p.areas, r.area, r.radius || 5) && !this.unpaid(p));
+      this.notify(off.map(p => p.uid), { title: "Someone near you needs help", body: `${r.problem} · ${r.area}. Tap to see it. Accepting puts you online.`, tag: "job-" + r.id, job: r.id, alarm: true });
+    }
   }
   pushChange(prev, r) {
     if (prev === r.status) return;
@@ -604,9 +610,11 @@ export class HubCore {
     if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that.");
     const p = this.profile(b.uid); if (!p) throw bad("not_found", "Not found.");
     p.verified = !!b.verified;
-    if (p.verified) { p.suspended = false; if (p.idv) p.idv = { ...p.idv, status: "verified", note: "", at: Date.now() }; }
+    if (p.verified) { p.suspended = false; if (p.idv) p.idv = { ...p.idv, status: "verified", note: "", at: Date.now() }; if (p.role === "provider") p.online = true; }
     else { p.online = false; p.loc = null; if (b.reject && p.idv) p.idv = { ...p.idv, status: "rejected", note: longStr(b.note, 200) || "Please upload clearer photos.", at: Date.now() }; }
     this.saveProfile(b.uid, p);
+    if (p.role === "provider") this.notify([b.uid], p.verified ? { title: "You are verified on GariFix", body: "You are now online. New jobs near you will come as alerts, even when GariFix is closed.", tag: "idv" }
+      : b.reject ? { title: "Please send your ID again", body: p.idv && p.idv.note ? p.idv.note : "Please upload clearer photos.", tag: "idv" } : null);
   }
   idvSubmit(uid, b) {
     const p = this.profile(uid); if (!p || p.role !== "provider") throw bad("not_fundi", "Only experts can submit ID.");
@@ -767,8 +775,8 @@ export class HubCore {
       if (r.status !== "open") throw new ApiError(409, "taken", "Sorry, this job was just taken.");
       if (isC) throw nope("You can't accept your own request.");
       if (!me || me.role !== "provider") throw nope("Switch to work mode to accept jobs.");
-      if (!me.online) throw nope("Go online to accept jobs.");
       if (!me.verified || me.suspended) throw nope("Only verified experts can accept jobs.");
+      if (!me.online) { me.online = true; this.saveProfile(uid, me); }
       if ((r.released || []).includes(uid)) throw nope("You released this job earlier.");
       if (!canDo(me, r)) throw nope("This job isn't one of your services.");
       if (this.unpaid(me)) throw new ApiError(402, "fee_due", this.payMsg());

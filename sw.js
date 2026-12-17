@@ -27,7 +27,7 @@ self.addEventListener('push', e => {
   try { m = e.data ? e.data.json() : {}; } catch (_) { m = { title: 'GariFix', body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(m.title || 'GariFix', {
     body: m.body || '', icon: '/icon-192.png', badge: '/icon-192.png', tag: m.tag || undefined, renotify: !!m.tag,
-    vibrate: [200, 100, 200], data: { job: m.job || null }
+    vibrate: m.alarm ? [400, 150, 400, 150, 400, 150, 800] : [200, 100, 200], requireInteraction: !!m.alarm, silent: false, data: { job: m.job || null }
   }));
 });
 self.addEventListener('notificationclick', e => {
