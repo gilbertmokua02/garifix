@@ -1,4 +1,4 @@
-// Web Push for GariFix, using only the browser-standard WebCrypto API (works on Cloudflare and Node).
+// Web Push for Automek, using only the browser-standard WebCrypto API (works on Cloudflare and Node).
 // VAPID (RFC 8292) signs who is sending; aes128gcm (RFC 8291) encrypts the message so only the phone can read it.
 const enc = new TextEncoder();
 const b64u = buf => { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };

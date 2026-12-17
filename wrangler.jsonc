@@ -1,5 +1,5 @@
 {
-  // GariFix on Cloudflare: the app files are served as static assets,
+  // Automek on Cloudflare (internal name stays "garifix" so the live data is kept): the app files are served as static assets,
   // and everything under /api/ runs the backend (src/worker.js + src/hub.js).
   "name": "garifix",
   "main": "src/worker.js",

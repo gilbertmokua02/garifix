@@ -1,6 +1,6 @@
-# Put GariFix live on Cloudflare
+# Put Automek live on Cloudflare
 
-This repository is ready for Cloudflare Workers. The app files are served as-is, and everything under `/api/` runs the GariFix server (`src/`): accounts, SMS sign-in codes, jobs, photos and live updates.
+This repository is ready for Cloudflare Workers. The app files are served as-is, and everything under `/api/` runs the Automek server (`src/`): accounts, SMS sign-in codes, jobs, photos and live updates.
 
 ## 1. Connect the repository (about 5 minutes)
 
@@ -21,7 +21,7 @@ From now on, every change pushed to GitHub deploys automatically.
 | `SMS_PROVIDER` | Text | `sandbox` while testing with Africa's Talking, then `africastalking` to send real SMS. |
 | `AT_USERNAME` | Text | `sandbox` in sandbox mode, otherwise your Africa's Talking app username. |
 | `AT_API_KEY` | **Secret** | Your Africa's Talking API key. |
-| `AT_SENDER_ID` | Text | Optional. Your approved sender name, e.g. `GARIFIX`. |
+| `AT_SENDER_ID` | Text | Optional. Your approved sender name, e.g. `AUTOMEK`. |
 | `CODE_PEPPER` | **Secret** | Any long random text. Keep it the same once set. |
 
 Until `SMS_PROVIDER` is set, only the `TEST_NUMBERS` can sign in, and other numbers get the message "SMS sign-in is not switched on yet".
@@ -37,7 +37,7 @@ The code is always sent to exactly the number the person typed, in the form +254
 
 ## 4. Payments
 
-Clients pay the fundi directly after the job, to the M-Pesa number or Till the fundi saved in their profile, and the fundi confirms receipt in the app. Automatic M-Pesa prompts (STK Push) can be added later, once GariFix has its own Paybill or Till and Daraja production access.
+Clients pay the fundi directly after the job, to the M-Pesa number or Till the fundi saved in their profile, and the fundi confirms receipt in the app. Automatic M-Pesa prompts (STK Push) can be added later, once Automek has its own Paybill or Till and Daraja production access.
 
 ## What the server protects
 

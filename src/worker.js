@@ -1,4 +1,4 @@
-// Cloudflare entry point: /api/* goes to the GariFix Hub (a Durable Object); everything else is the app.
+// Cloudflare entry point: /api/* goes to the Automek Hub (a Durable Object); everything else is the app.
 import { DurableObject } from "cloudflare:workers";
 import { HubCore } from "./hub.js";
 

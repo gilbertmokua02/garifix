@@ -1,4 +1,4 @@
-// GariFix backend logic: one Durable Object ("Hub") that stores all data in SQLite,
+// Automek backend logic: one Durable Object ("Hub") that stores all data in SQLite,
 // checks every change on the server, and pushes live updates to phones over WebSockets.
 // This file has no Cloudflare-only imports so it can also be tested in Node.
 import { makeVapid, sendPush } from "./push.js";
@@ -166,10 +166,10 @@ export class HubCore {
       if (path === "/api/logout" && m === "POST") { const h = req.headers.get("authorization") || ""; const tok = h.slice(7).trim(); this.sql.exec(`DELETE FROM sessions WHERE th=?`, await sha(tok)); return json({ ok: true }); }
       if (path === "/api/profile" && m === "POST") { const b = await this.body(req); const was = (this.profile(uid) || {}).role; this.profileSave(uid, b.data, b.mode === "set"); const p = this.profile(uid) || {}; if (p.role === "shop" && was !== "shop") this.notify(this.adminUids(), { title: "New shop joined", body: `${p.name || "A shop"} signed up. Check and verify them in Owner tools.`, tag: "newshop" });
       if (p.role === "provider" && was !== "provider") this.notify(this.adminUids(), { title: "New expert joined", body: `${p.name || "An expert"} signed up as an expert. They still need to send their ID.`, tag: "newfundi" }); return this.done(uid); }
-      if (path === "/api/admin/add-shop" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); this.addShop(b); return this.done(uid); }
+      if (path === "/api/admin/add-shop" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only Automek admins can do that."); this.addShop(b); return this.done(uid); }
       if (path === "/api/shop/review" && m === "POST") { const b = await this.body(req); this.shopReview(uid, b); return this.done(uid); }
       if (path === "/api/shop/hit" && m === "POST") { const b = await this.body(req); this.shopHit(uid, b); return json({ ok: true }); }
-      if (path === "/api/admin/add-fundi" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); this.addFundi(b); return this.done(uid); }
+      if (path === "/api/admin/add-fundi" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only Automek admins can do that."); this.addFundi(b); return this.done(uid); }
       if (path === "/api/admin/fee" && m === "POST") { const b = await this.body(req); this.adminFee(uid, b); return this.done(uid); }
       if (path === "/api/admin/paid" && m === "POST") { const b = await this.body(req); this.adminPaid(uid, b); return this.done(uid); }
       if (path === "/api/admin/verify" && m === "POST") { const b = await this.body(req); this.adminVerify(uid, b); return this.done(uid); }
@@ -184,12 +184,12 @@ export class HubCore {
       if (path === "/api/idv" && m === "POST") { const b = await this.body(req); this.idvSubmit(uid, b); return this.done(uid); }
       if (path === "/api/push/sub" && m === "POST") { this.pushSub(uid, await this.body(req)); return json({ ok: true }); }
       if (path === "/api/push/unsub" && m === "POST") { const b = await this.body(req); this.sql.exec(`DELETE FROM push_subs WHERE endpoint=? AND uid=?`, String(b.endpoint || ""), uid); return json({ ok: true }); }
-      if (path === "/api/push/test" && m === "POST") { this.notify([uid], { title: "GariFix alerts are on", body: "You'll get job updates here, even when the app is closed.", tag: "test" }); return json({ ok: true }); }
+      if (path === "/api/push/test" && m === "POST") { this.notify([uid], { title: "Automek alerts are on", body: "You'll get job updates here, even when the app is closed.", tag: "test" }); return json({ ok: true }); }
       if (path === "/api/report" && m === "POST") { const b = await this.body(req); this.reportCreate(uid, b); return this.done(uid); }
       if (path === "/api/pin/secret" && m === "POST") { const b = await this.body(req); const u = this.user(uid); const [q, a] = this.sqCheck(b); this.sql.exec(`UPDATE users SET sq=?, sa=? WHERE id=?`, q, await this.saHash(u.phone, a), uid); return this.done(uid); }
-      if (path === "/api/admin/pin-dismiss" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); this.sql.exec(`DELETE FROM pin_reqs WHERE phone=?`, normPhone(b.phone) || ""); return this.done(uid); }
-      if (path === "/api/admin/pin-reset" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); const ph = normPhone(b.phone); const u = ph && this.one(`SELECT id FROM users WHERE phone=?`, ph); if (!u) throw bad("no_user", "No account uses that number."); this.sql.exec(`UPDATE users SET pin=NULL, pin_tries=0, pin_lock=0, pin_open=1 WHERE id=?`, u.id); this.sql.exec(`DELETE FROM pin_reqs WHERE phone=?`, ph); this.sql.exec(`DELETE FROM sessions WHERE uid=?`, u.id); return json({ ok: true }); }
-      if (path === "/api/admin/report-done" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that."); this.sql.exec(`UPDATE reports SET done=1 WHERE id=?`, String(b.id || "")); return this.done(uid); }
+      if (path === "/api/admin/pin-dismiss" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only Automek admins can do that."); this.sql.exec(`DELETE FROM pin_reqs WHERE phone=?`, normPhone(b.phone) || ""); return this.done(uid); }
+      if (path === "/api/admin/pin-reset" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only Automek admins can do that."); const ph = normPhone(b.phone); const u = ph && this.one(`SELECT id FROM users WHERE phone=?`, ph); if (!u) throw bad("no_user", "No account uses that number."); this.sql.exec(`UPDATE users SET pin=NULL, pin_tries=0, pin_lock=0, pin_open=1 WHERE id=?`, u.id); this.sql.exec(`DELETE FROM pin_reqs WHERE phone=?`, ph); this.sql.exec(`DELETE FROM sessions WHERE uid=?`, u.id); return json({ ok: true }); }
+      if (path === "/api/admin/report-done" && m === "POST") { const b = await this.body(req); if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only Automek admins can do that."); this.sql.exec(`UPDATE reports SET done=1 WHERE id=?`, String(b.id || "")); return this.done(uid); }
       return json({ error: "not_found", message: "Not found." }, 404);
     } catch (e) {
       if (e instanceof ApiError) return json({ error: e.code, message: e.message, ...e.extra }, e.status);
@@ -247,10 +247,10 @@ export class HubCore {
     const code = fixed || digits(4);
     if (!fixed) {
       if (this.smsMode() === "none") throw new ApiError(503, "sms_off", "SMS sign-in is not switched on yet. Please try again later.");
-      const ok = await this.sendSms(phone, `GariFix code: ${code}. It expires in 10 minutes. Never share this code with anyone.\n\n@${this.otpHost || "garifix.garifix.workers.dev"} #${code}`);
+      const ok = await this.sendSms(phone, `Automek code: ${code}. It expires in 10 minutes. Never share this code with anyone.\n\n@${this.otpHost || "garifix.garifix.workers.dev"} #${code}`);
       if (!ok) {
         const w = this.smsWhy || "";
-        const msg = w === "balance" ? "We couldn't send the SMS: the GariFix SMS account has no credit. (Owner: top up Africa's Talking.)"
+        const msg = w === "balance" ? "We couldn't send the SMS: the Automek SMS account has no credit. (Owner: top up Africa's Talking.)"
           : w === "auth" ? "We couldn't send the SMS: the SMS settings are wrong. (Owner: check AT_USERNAME and AT_API_KEY in Cloudflare.)"
           : w === "sender" ? "We couldn't send the SMS: the sender name isn't approved. (Owner: remove AT_SENDER_ID in Cloudflare for now.)"
           : w === "blocked" ? "This number has blocked bulk SMS, so the code can't reach it. Try another number."
@@ -289,7 +289,7 @@ export class HubCore {
       }
       this.sql.exec(`UPDATE users SET pin_tries=0, pin_lock=0 WHERE id=?`, u.id);
     } else {
-      if (u && this.pinLocked(u, phone)) throw new ApiError(403, "pin_setup_needed", "This number already has a GariFix account from before PINs. Ask GariFix customer care to set up your PIN.");
+      if (u && this.pinLocked(u, phone)) throw new ApiError(403, "pin_setup_needed", "This number already has a Automek account from before PINs. Ask Automek customer care to set up your PIN.");
       if (/^(\d)\1{3}$/.test(pin) || pin === "1234") throw bad("weak_pin", "Choose a PIN that is harder to guess than " + pin + ".");
       if (!u) { u = { id: "u_" + rand(8), phone, created: now }; this.sql.exec(`INSERT INTO users(id,phone,created) VALUES(?,?,?)`, u.id, phone, now); }
       if (b.q || b.a) { const [q, a] = this.sqCheck(b); this.sql.exec(`UPDATE users SET sq=?, sa=? WHERE id=?`, q, await this.saHash(phone, a), u.id); }
@@ -314,13 +314,13 @@ export class HubCore {
     if (!phone) throw bad("bad_phone", "Enter a Kenyan mobile number, e.g. 712 345 678.");
     if (!this.limit("ip-forgot:" + ip, 20, 60 * MIN)) throw new ApiError(429, "too_many", "Too many tries. Try again later.");
     const u = this.one(`SELECT * FROM users WHERE phone=?`, phone); const now = Date.now();
-    if (!u || !u.sq || !u.sa) throw bad("no_question", "This account has no secret question. Ask GariFix to reset your PIN.");
-    if (u.sa_lock > now) throw new ApiError(429, "locked", `Too many wrong answers. Try again in ${Math.ceil((u.sa_lock - now) / MIN)} min, or ask GariFix to reset your PIN.`);
+    if (!u || !u.sq || !u.sa) throw bad("no_question", "This account has no secret question. Ask Automek to reset your PIN.");
+    if (u.sa_lock > now) throw new ApiError(429, "locked", `Too many wrong answers. Try again in ${Math.ceil((u.sa_lock - now) / MIN)} min, or ask Automek to reset your PIN.`);
     const [salt] = u.sa.split(":");
     if (u.sa !== salt + ":" + await sha(salt + ":" + phone + ":" + a + ":" + (this.env.CODE_PEPPER || "gf"))) {
       const t = (u.sa_tries || 0) + 1;
       this.sql.exec(`UPDATE users SET sa_tries=?, sa_lock=? WHERE id=?`, t >= 5 ? 0 : t, t >= 5 ? now + 60 * MIN : 0, u.id);
-      throw bad("wrong_answer", t >= 5 ? "Too many wrong answers. Try again in 1 hour, or ask GariFix to reset your PIN." : "That answer is not right.", { triesLeft: Math.max(0, 5 - t) });
+      throw bad("wrong_answer", t >= 5 ? "Too many wrong answers. Try again in 1 hour, or ask Automek to reset your PIN." : "That answer is not right.", { triesLeft: Math.max(0, 5 - t) });
     }
     if (!/^\d{4}$/.test(pin)) throw bad("bad_pin", "Enter a 4-digit PIN.");
     if (/^(\d)\1{3}$/.test(pin) || pin === "1234") throw bad("weak_pin", "Choose a PIN that is harder to guess than " + pin + ".");
@@ -360,14 +360,14 @@ export class HubCore {
     this.profileSave(u.id, { role: "provider", name: b.name, services: b.services, areas: b.areas, workshop: b.workshop || "", extra: b.extra || [], callout: b.callout || 0, online: false }, true);
     const p = this.profile(u.id);
     if (!(p.services || []).length && !(p.extra || []).length) throw bad("incomplete", "Choose at least one service.");
-    if (b.verified) { p.verified = true; p.idv = { status: "verified", at: now, note: "Checked in person by GariFix" }; }
+    if (b.verified) { p.verified = true; p.idv = { status: "verified", at: now, note: "Checked in person by Automek" }; }
     p.addedBy = "admin"; this.saveProfile(u.id, p);
     return u.id;
   }
   addShop(b) {
     const phone = normPhone(b.phone); if (!phone) throw bad("bad_phone", "Enter the shop's Kenyan mobile number.");
     let u = this.one(`SELECT * FROM users WHERE phone=?`, phone); const now = Date.now();
-    if (u) { const p = this.profile(u.id); if (p && p.role) throw bad("exists", "That number already has a GariFix account."); }
+    if (u) { const p = this.profile(u.id); if (p && p.role) throw bad("exists", "That number already has a Automek account."); }
     else { u = { id: "u_" + rand(8), phone, created: now }; this.sql.exec(`INSERT INTO users(id,phone,created,pin_open) VALUES(?,?,?,1)`, u.id, phone, now); }
     this.profileSave(u.id, { role: "shop", name: b.name, shopTypes: b.shopTypes, areas: b.areas, workshop: b.workshop || "", bio: b.bio || "" }, true);
     const p = this.profile(u.id); if (b.verified) p.verified = true; p.addedBy = "admin"; this.saveProfile(u.id, p);
@@ -503,7 +503,7 @@ export class HubCore {
       const k = "fw" + step + ":" + r.uid; if (this.one(`SELECT v FROM kv WHERE k=?`, k)) continue;
       this.sql.exec(`INSERT INTO kv(k,v) VALUES(?,?)`, k, day);
       const fa = this.fee().amount, feeTxt = fa > 0 ? "the fee is KSh " + fa + " a month" : "a small monthly fee applies";
-      this.notify([r.uid], step === "1" ? { title: "Your free months end tomorrow", body: "From " + fmt + " " + feeTxt + " to keep getting jobs. Open GariFix for details." } : { title: "2 weeks left of your free months", body: "GariFix is free for you until " + fmt + ". After that " + feeTxt + "." });
+      this.notify([r.uid], step === "1" ? { title: "Your free months end tomorrow", body: "From " + fmt + " " + feeTxt + " to keep getting jobs. Open Automek for details." } : { title: "2 weeks left of your free months", body: "Automek is free for you until " + fmt + ". After that " + feeTxt + "." });
       sent++;
     }
     return sent;
@@ -575,7 +575,7 @@ export class HubCore {
     if (p.role === "provider" && p.online) {
       if (!old.online && this.unpaid(p)) throw new ApiError(402, "fee_due", this.payMsg());
       if (!((p.services || []).length || (p.extra || []).length) || (!(p.areas || []).length && !p.roam)) throw bad("incomplete", "Add your services and areas before going online.");
-      if (old.suspended) throw new ApiError(403, "suspended", "Your account is paused while we review a report. Contact GariFix customer care.");
+      if (old.suspended) throw new ApiError(403, "suspended", "Your account is paused while we review a report. Contact Automek customer care.");
       if (!old.verified) throw new ApiError(403, "not_verified", "Get verified first: upload your ID and a selfie in Account. We check it before you can take jobs.");
     }
     if (!p.online) p.loc = null;
@@ -591,14 +591,14 @@ export class HubCore {
   fee() { try { const r = this.one(`SELECT v FROM kv WHERE k='fee'`); return r ? JSON.parse(r.v) : { amount: 0, till: "" }; } catch (e) { return { amount: 0, till: "" }; } }
   dueOf(p) { return Math.max(this.freeEnd(p.createdAt || Date.now()), p.paidUntil || 0); }
   unpaid(p, now = Date.now()) { return !!p && (p.role === "provider" || p.role === "shop") && this.fee().amount > 0 && now > this.dueOf(p) + 5 * 864e5; }
-  payMsg() { const f = this.fee(); return `Your free months are over. Pay KSh ${f.amount} to ${f.till ? "Till " + f.till : "GariFix"} to keep getting jobs, then call 0726 354 988.`; }
+  payMsg() { const f = this.fee(); return `Your free months are over. Pay KSh ${f.amount} to ${f.till ? "Till " + f.till : "Automek"} to keep getting jobs, then call 0726 354 988.`; }
   adminFee(uid, b) {
-    if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that.");
+    if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only Automek admins can do that.");
     const amount = intIn(b.amount, 0, 100000) ?? 0, till = str(b.till, 20).replace(/[^0-9 ]/g, "").trim();
     this.sql.exec(`INSERT INTO kv(k,v) VALUES('fee',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, JSON.stringify({ amount, till }));
   }
   adminPaid(uid, b) {
-    if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that.");
+    if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only Automek admins can do that.");
     const p = this.profile(b.uid); if (!p || !["provider", "shop"].includes(p.role)) throw bad("not_found", "Not found.");
     const months = [-1, 1, 3, 6, 12].includes(+b.months) ? +b.months : 0; if (!months) throw bad("bad_months", "Choose how many months.");
     const d = new Date(months > 0 ? Math.max(Date.now(), this.dueOf(p)) : (p.paidUntil || 0)); if (!d.getTime() && months < 0) return;
@@ -607,13 +607,13 @@ export class HubCore {
     this.saveProfile(b.uid, p);
   }
   adminVerify(uid, b) {
-    if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only GariFix admins can do that.");
+    if (!this.isAdmin(uid)) throw new ApiError(403, "not_admin", "Only Automek admins can do that.");
     const p = this.profile(b.uid); if (!p) throw bad("not_found", "Not found.");
     p.verified = !!b.verified;
     if (p.verified) { p.suspended = false; if (p.idv) p.idv = { ...p.idv, status: "verified", note: "", at: Date.now() }; if (p.role === "provider") p.online = true; }
     else { p.online = false; p.loc = null; if (b.reject && p.idv) p.idv = { ...p.idv, status: "rejected", note: longStr(b.note, 200) || "Please upload clearer photos.", at: Date.now() }; }
     this.saveProfile(b.uid, p);
-    if (p.role === "provider") this.notify([b.uid], p.verified ? { title: "You are verified on GariFix", body: "You are now online. New jobs near you will come as alerts, even when GariFix is closed.", tag: "idv" }
+    if (p.role === "provider") this.notify([b.uid], p.verified ? { title: "You are verified on Automek", body: "You are now online. New jobs near you will come as alerts, even when Automek is closed.", tag: "idv" }
       : b.reject ? { title: "Please send your ID again", body: p.idv && p.idv.note ? p.idv.note : "Please upload clearer photos.", tag: "idv" } : null);
   }
   idvSubmit(uid, b) {

@@ -1,4 +1,4 @@
-/* GariFix service worker: always tries the network first so updates show straight away,
+/* Automek service worker: always tries the network first so updates show straight away,
    and falls back to the saved copy when the phone is offline. */
 const CACHE = 'garifix-v4';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
@@ -21,11 +21,11 @@ self.addEventListener('fetch', e => {
   );
 });
 
-/* Job alerts: show a phone notification even when GariFix is closed. */
+/* Job alerts: show a phone notification even when Automek is closed. */
 self.addEventListener('push', e => {
   let m = {};
-  try { m = e.data ? e.data.json() : {}; } catch (_) { m = { title: 'GariFix', body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(m.title || 'GariFix', {
+  try { m = e.data ? e.data.json() : {}; } catch (_) { m = { title: 'Automek', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(m.title || 'Automek', {
     body: m.body || '', icon: '/icon-192.png', badge: '/icon-192.png', tag: m.tag || undefined, renotify: !!m.tag,
     vibrate: m.alarm ? [400, 150, 400, 150, 400, 150, 800] : [200, 100, 200], requireInteraction: !!m.alarm, silent: false, data: { job: m.job || null }
   }));
