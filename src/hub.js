@@ -9,7 +9,7 @@ const AREA_LL = Object.fromEntries(AREA_GROUPS.flatMap(g => g[2].map(([n, lat, l
 // same rule as the app: an expert's area counts if it is within the request's radius (straight line x 1.3 for roads)
 const areaNear = (areas, area, radius) => { const q = AREA_LL[area]; return (areas || []).some(a => a === area || (q && AREA_LL[a] && Math.round(hav(AREA_LL[a], q) * 1.3) <= radius)); };
 export const SERVICES = ["mechanic","towing","tyres","battery","electrical","mobile","body","wrap","tuning"];
-export const SHOP_TYPES = ["parts","tuning","cars"];
+export const SHOP_TYPES = ["parts","used","tyres","battery","oils","tuning","audio","paint","care","cars"];
 export const QUOTE_SVC = ["wrap","tuning"];
 const BUDGETS = ["u10","10-30","30-80","80+"], WHENS = ["week","month","asking"], WHERES = ["shop","me"];
 const QUOTE_DAYS = 7;
