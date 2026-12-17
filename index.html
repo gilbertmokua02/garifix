@@ -38,6 +38,7 @@ input[inputmode=numeric][maxlength="4"]:focus::placeholder{color:transparent}
 #netBar{position:fixed;top:0;left:0;right:0;z-index:9999;background:#0E1116;color:#fff;font:600 13px/1.3 Inter,system-ui,sans-serif;text-align:center;padding:calc(env(safe-area-inset-top,0px) + 7px) 12px 7px}
 .apick{display:flex;flex-direction:column;gap:8px}.apick *{box-sizing:border-box}.apCo{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);margin:8px 4px 0}.aTown{background:var(--card);border-radius:16px;box-shadow:inset 0 0 0 1.5px var(--line);padding:0 14px}.aTown summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 0;font-weight:600;cursor:pointer}.aTown summary::-webkit-details-marker{display:none}.aTown .chips{padding:0 0 14px}.apN{font-size:12px;font-weight:700;color:var(--blue);background:var(--bluebg2,rgba(35,64,208,.1));padding:3px 9px;border-radius:10px}.apAll{box-shadow:inset 0 0 0 1.5px var(--blue)!important;color:var(--blue)!important;background:transparent!important}
 .qTag{display:block;font-size:11px;font-weight:700;color:var(--or);margin-top:3px}
+.pinErr{color:#D93025;font-weight:600;font-size:14px;margin:8px 2px 0;text-align:center}
 </style>
 </head>
 <body class="blue">
@@ -168,7 +169,7 @@ async function api(path,opts){opts=opts||{};var h={Accept:'application/json'};if
  var method=opts.method||(body!==undefined?'POST':'GET');if(method==='POST')h['X-Idem']=opts.idem||rid();
  var tries=1+(opts.retries===undefined?2:opts.retries),slow=body!==undefined&&typeof body!=='string',r=null;
  for(var n=0;n<tries;n++){if(n)await wait(n===1?1500:4000);
-  var ac=typeof AbortController!=='undefined'?new AbortController():null,tm=ac?setTimeout(function(){ac.abort()},slow?60000:20000):0;
+  var ac=typeof AbortController!=='undefined'?new AbortController():null,tm=ac?setTimeout(function(){ac.abort()},opts.timeout||(slow?60000:20000)):0;
   try{r=await fetch('/api'+path,{method:method,headers:h,body:body,cache:'no-store',signal:ac?ac.signal:undefined})}catch(e){r=null}
   clearTimeout(tm);if(r&&!(r.status===502||r.status===503||r.status===504))break}
  if(!r){netSet(false);throw{code:'unavailable',reason:'offline',message:'No connection. Check your internet and try again.'}}
@@ -230,7 +231,7 @@ window.GF_LIVE={
  pinDismiss:function(phone){return api('/admin/pin-dismiss',{json:{phone:phone}})},
  pinReqs:function(){return state&&state.pinReqs||[]},
  hasSq:function(){return !state||!!state.hasSq},
- pinLogin:async function(phone,pin,q,a){var j=await api('/pin/login',{json:{phone:phone,pin:pin,q:q||'',a:a||''}});token=j.token;uid=j.uid;saveTok();await sync();connect();return{uid:uid}},
+ pinLogin:async function(phone,pin,q,a){var j=await api('/pin/login',{json:{phone:phone,pin:pin,q:q||'',a:a||''},retries:0,timeout:15000});token=j.token;uid=j.uid;saveTok();await sync();connect();return{uid:uid}},
  pinReset:function(phone){return api('/admin/pin-reset',{json:{phone:phone}})},
  verify:async function(phone,code){var j=await api('/otp/verify',{json:{phone:phone,code:code}});token=j.token;uid=j.uid;saveTok();await sync();connect();return{uid:uid}},
  deleteAccount:async function(){await api('/account/delete',{json:{}});clearSession()},
@@ -423,8 +424,10 @@ function vPhone(){const saved=savedPhones();if(!S.phone&&saved[0]&&!S.phTouched)
 function vPin(){if(S.pinNew&&S.pin2&&window.GF_LIVE)return vSq();const nw=S.pinNew,cf=nw&&S.pin1;const t=nw?(cf?'Confirm your PIN':'Create a PIN'):'Enter your PIN';
  return `${head(t,'toPhone')}<p class="mut" style="margin:10px 0 4px">${nw?(cf?'Type the same 4 digits again.':'Choose 4 digits you will remember. You will use them every time you sign in.'):'Welcome back.'} <b style="color:var(--ink)">+254 ${esc(S.phone)}</b></p>
  <button class="link" data-a="toPhone" style="padding:4px 0;min-height:36px">Wrong number? Change it</button>
- <form id="fCode" class="col"><label class="f" for="cd">4-digit PIN</label><input id="cd" class="in" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="${nw?'new-password':'current-password'}" placeholder="••••" style="font-size:26px;letter-spacing:.5em;text-align:center" value="${esc(S.code)}">
- <button class="btn" style="margin-top:14px" type="submit" ${S.pending?'disabled':''}>${S.pending?'Checking…':nw?(cf?'Create account':'Next'):'Sign in'}</button></form>
+ <form id="fCode" class="col"><label class="f" for="cd">4-digit PIN</label><input id="cd" class="in" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="${nw?'new-password':'current-password'}" placeholder="••••" style="font-size:26px;letter-spacing:.5em;text-align:center${S.pinErr?';box-shadow:inset 0 0 0 2px #D93025':''}" value="${esc(S.code)}"${S.pinErr?' aria-invalid="true" aria-describedby="pinErr"':''}>
+ ${S.pinErr?`<div id="pinErr" class="pinErr" role="alert">${esc(S.pinErr)}</div>`:''}
+ <button class="btn" style="margin-top:14px" type="submit" ${S.pending?'disabled':''}>${S.pending?'Checking…':nw?(cf?'Create account':'Next'):'Sign in'}</button>
+ ${S.pending&&S.pinSlow?`<button type="button" class="btn ghost" data-a="pinCancel" style="margin-top:8px;box-shadow:inset 0 0 0 1.5px var(--line)">Taking long? Cancel and try again</button>`:''}</form>
  ${nw?'<div class="row xs mut" style="gap:8px;margin-top:14px">'+ic('shield',16)+'Never share your PIN. GariFix will never ask for it.</div>':`<div style="text-align:center;margin-top:14px">${window.GF_LIVE?`<button class="link" data-a="forgot">Forgot PIN? Reset it</button>`:''}</div>`}`}
 async function afterSignIn(){pingInstall();try{sessionStorage.setItem('gf-own-ok','1')}catch(e){}rememberPhone(S.phone);
   if(S.me){if(S.me.phone!==S.phone){try{await db.doc('profiles/'+S.uid).update({phone:S.phone})}catch(e){}}const want=S.wantRole||S.me.role;if(want!==S.me.role){await act('switchTo',want)}else{S.view='main';S.tab=homeTab(S.me.role);render()}}else startSetup(S.wantRole||'customer')}
@@ -1193,6 +1196,7 @@ async function act(a,v){
  case 'qWithdraw':{if(!confirm('Withdraw your quote?'))return;try{await GF_LIVE.quote({id:v,withdraw:true});toast('Quote withdrawn')}catch(e){toast(e.message||'Could not withdraw')}break}
  case 'qAccept':{const r=S.reqs.find(x=>x.id===S.jobId);const q=r&&(r.quotes||[]).find(x=>x.pid===v);if(!q)return;if(!confirm('Accept '+q.pname+'\'s quote of '+qAmt(q)+'? The other experts will be told the job is taken.'))return;try{await GF_LIVE.quoteAccept(r.id,v);toast('Quote accepted. '+q.pname.split(' ')[0]+' will contact you.')}catch(e){toast(e.message||'Could not accept')}break}
  case 'selRad':S.sel.radius=+v;render();break;
+ case 'pinCancel':S.pinTry=(S.pinTry||0)+1;S.pending=false;S.pinSlow=false;S.code='';S.pinErr='Stopped. Check your internet, then type your PIN again.';render();setTimeout(()=>{const c=$('#cd');c&&c.focus()},50);break;
  case 'connectNow':S.sel.connectNow=true;if(!S.sel.problem||!PROBLEMS[S.sel.service].includes(S.sel.problem))S.sel.problem=(S.sel.items||[])[0]||PROBLEMS[S.sel.service][0];render();scrollTo(0,0);break;
  case 'selProb':S.sel.problem=v;S.sel.items=[];S.sel.connectNow=false;render();if(v===OTHER){const c=$('#cp');if(c)c.focus()}break;
  case 'openJob':S.jobId=v;S.cc=null;S.moveEdit=false;S.dispute=false;S.stars=0;S.rv='';go('job');break;
@@ -1295,7 +1299,7 @@ document.addEventListener('input',e=>{const t=e.target;if(t.id==='shq'){S.shopQ=
  if(t.id==='idn'){S.idv=S.idv||{};S.idv.idName=t.value}
  if(t.id==='ph')S.phTouched=true;
  if(t.id==='ph')S.phone=t.value.replace(/[^\d ]/g,'').slice(0,12);
- if(t.id==='cd'){S.code=t.value.replace(/\D/g,'').slice(0,4);if(t.value!==S.code)t.value=S.code;if(S.code.length===4&&!S.pending){const fm=$('#fCode');if(fm)setTimeout(()=>fm.requestSubmit&&fm.requestSubmit(),150)}}
+ if(t.id==='cd'){S.code=t.value.replace(/\D/g,'').slice(0,4);if(S.pinErr&&S.code){S.pinErr='';t.style.boxShadow='';const pe=$('#pinErr');if(pe)pe.remove()}if(t.value!==S.code)t.value=S.code;if(S.code.length===4&&!S.pending){const fm=$('#fCode');if(fm)setTimeout(()=>fm.requestSubmit&&fm.requestSubmit(),150)}}
  if(t.dataset.f)S.form[t.dataset.f]=t.value;
  if(t.dataset.s)S.sel[t.dataset.s]=t.value;
  if(t.id==='ar')S.sel.areaTouched=true;
@@ -1313,7 +1317,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const id=e.targe
   if(S.pinNew&&!S.pin1){if(/^(\d)\1{3}$/.test(S.code)||S.code==='1234'){S.code='';render();toast('That PIN is too easy to guess. Choose another.');return}S.pin1=S.code;S.code='';render();setTimeout(()=>{const c=$('#cd');c&&c.focus()},50);return}
   if(S.pinNew&&S.pin1!==S.code){S.pin1='';S.code='';render();toast('The PINs did not match. Create your PIN again.');return}
   if(window.GF_LIVE&&S.pinNew&&!S.sqDone){S.pin2=S.code;S.code='';render();return}
-  if(window.GF_LIVE&&!S.uid){if(S.pending)return;S.pending=true;render();try{const res=await GF_LIVE.pinLogin('0'+S.phone.replace(/\D/g,''),S.code,S.sqQ,S.sqA);S.sqDone=false;S.pin2='';S.uid=res.uid;S.owner=GF_LIVE.isAdmin();await subscribeAll(Date.now(),null)}catch(e){S.pending=false;S.code='';S.sqDone=false;S.pin2='';S.pin1='';render();toast((e.message||'Could not check the code.')+(e.triesLeft!=null&&(e.reason==='wrong_code'||e.reason==='wrong_pin')&&e.triesLeft>0?` ${e.triesLeft} tr${e.triesLeft===1?'y':'ies'} left.`:''));return}S.pending=false;}
+  if(window.GF_LIVE&&!S.uid){if(S.pending)return;const my=S.pinTry=(S.pinTry||0)+1;S.pending=true;S.pinErr='';S.pinSlow=false;render();setTimeout(()=>{if(S.pending&&S.pinTry===my){S.pinSlow=true;render()}},6000);try{const res=await GF_LIVE.pinLogin('0'+S.phone.replace(/\D/g,''),S.code,S.sqQ,S.sqA);if(S.pinTry!==my)return;S.pinSlow=false;S.sqDone=false;S.pin2='';S.uid=res.uid;S.owner=GF_LIVE.isAdmin();await subscribeAll(Date.now(),null)}catch(e){if(S.pinTry!==my)return;S.pending=false;S.pinSlow=false;S.code='';S.sqDone=false;S.pin2='';S.pin1='';S.pinErr=(e.message||'Could not check your PIN.')+(e.triesLeft!=null&&(e.reason==='wrong_code'||e.reason==='wrong_pin')&&e.triesLeft>0?` ${e.triesLeft} tr${e.triesLeft===1?'y':'ies'} left.`:'');render();setTimeout(()=>{const c=$('#cd');c&&c.focus()},50);try{navigator.vibrate&&navigator.vibrate(120)}catch(_){}return}S.pending=false;}
   if(!window.GF_LIVE&&S.pinNew){S.demoPin={...(S.demoPin||{}),[S.phone.replace(/\D/g,'')]:S.code}}S.pinNew=false;
   await afterSignIn()}
  if(id==='fSq'){const q=$('#sqQ')?.value||'',a=($('#sqA')?.value||'').trim();if(!q){toast('Choose a question');return}if(a.length<2){toast('Type your answer');return}S.sqQ=q;S.sqA=a;S.sqDone=true;S.code=S.pin2;const f=document.createElement('form');f.id='fCode';document.body.appendChild(f);f.requestSubmit();f.remove();return}
@@ -1390,7 +1394,7 @@ setInterval(()=>{shareLoc(false);if(S.me&&['job','pjob','main'].includes(S.view)
 <style>.wnew{align-items:flex-start!important;bottom:104px!important}.wnew ul{margin:0;padding-left:18px;font-weight:500;font-size:13.5px;line-height:1.45;opacity:.92}.wnew li{margin:2px 0}.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:30;width:min(408px,calc(100% - 32px));background:#0E1116;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 24px rgba(11,26,94,.35);font:600 14px Inter,system-ui,sans-serif}.updbar button{margin-left:auto;border:0;border-radius:14px;background:#F46A25;color:#fff;font:700 14px Inter,system-ui,sans-serif;height:40px;padding:0 16px}</style>
 <script>
 /* Keeps the installed app up to date: checks for a new version when the app is opened or brought back, and every few minutes. */
-(function(){var BUILD="0cd324a5f6f8",NOTES=["GariFix now covers Nairobi, Kiambu and Machakos counties.", "Experts: pick your areas town by town. You also get jobs a few km around them.", "Quick jobs like tint, polishing and dent repair connect you to an expert straight away.", "Bad network? Your request is saved and sends by itself when you are back online."],shown=false;
+(function(){var BUILD="e2f06eff010a",NOTES=["GariFix now covers Nairobi, Kiambu and Machakos counties.", "Experts: pick your areas town by town. You also get jobs a few km around them.", "Quick jobs like tint, polishing and dent repair connect you to an expert straight away.", "Bad network? Your request is saved and sends by itself when you are back online.", "A wrong PIN now shows right away, and you can cancel a slow sign-in and try again."],shown=false;
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 /* after an update, show what changed once (not on a first install) */
 function whatsNew(){var seen=null;try{seen=localStorage.getItem('gf-build');localStorage.setItem('gf-build',BUILD)}catch(e){return}if(!seen||seen===BUILD||!NOTES.length)return;
