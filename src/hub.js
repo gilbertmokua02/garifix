@@ -247,7 +247,7 @@ export class HubCore {
     const code = fixed || digits(4);
     if (!fixed) {
       if (this.smsMode() === "none") throw new ApiError(503, "sms_off", "SMS sign-in is not switched on yet. Please try again later.");
-      const ok = await this.sendSms(phone, `Automek code: ${code}. It expires in 10 minutes. Never share this code with anyone.\n\n@${this.otpHost || "garifix.garifix.workers.dev"} #${code}`);
+      const ok = await this.sendSms(phone, `Automek code: ${code}. It expires in 10 minutes. Never share this code with anyone.\n\n@${this.otpHost || "automek.pages.dev"} #${code}`);
       if (!ok) {
         const w = this.smsWhy || "";
         const msg = w === "balance" ? "We couldn't send the SMS: the Automek SMS account has no credit. (Owner: top up Africa's Talking.)"
@@ -447,7 +447,7 @@ export class HubCore {
     if (!msg) return; const list = [...new Set(uids.filter(Boolean))]; if (!list.length) return;
     const subs = this.q(`SELECT endpoint,uid,p256dh,auth FROM push_subs WHERE uid IN (${list.map(() => "?").join(",")})`, ...list);
     if (!subs.length) return;
-    const subject = "https://" + (this.otpHost || "garifix.garifix.workers.dev");
+    const subject = "https://" + (this.otpHost || "automek.pages.dev");
     const run = (async () => {
       const v = await this.vapid();
       await Promise.allSettled(subs.map(async s => {
