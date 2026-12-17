@@ -37,6 +37,7 @@ button{cursor:pointer}
 input[inputmode=numeric][maxlength="4"]:focus::placeholder{color:transparent}
 #netBar{position:fixed;top:0;left:0;right:0;z-index:9999;background:#0E1116;color:#fff;font:600 13px/1.3 Inter,system-ui,sans-serif;text-align:center;padding:calc(env(safe-area-inset-top,0px) + 7px) 12px 7px}
 .apick{display:flex;flex-direction:column;gap:8px}.apick *{box-sizing:border-box}.apCo{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);margin:8px 4px 0}.aTown{background:var(--card);border-radius:16px;box-shadow:inset 0 0 0 1.5px var(--line);padding:0 14px}.aTown summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 0;font-weight:600;cursor:pointer}.aTown summary::-webkit-details-marker{display:none}.aTown .chips{padding:0 0 14px}.apN{font-size:12px;font-weight:700;color:var(--blue);background:var(--bluebg2,rgba(35,64,208,.1));padding:3px 9px;border-radius:10px}.apAll{box-shadow:inset 0 0 0 1.5px var(--blue)!important;color:var(--blue)!important;background:transparent!important}
+.qTag{display:block;font-size:11px;font-weight:700;color:var(--or);margin-top:3px}
 </style>
 </head>
 <body class="blue">
@@ -340,7 +341,7 @@ const SERVICES=[{k:'mechanic',l:'General mechanic',i:'wrench'},{k:'electrical',l
 const OTHER='Something else';
 const PROBLEMS={mechanic:["Won't start or cranks slowly","Overheating","Strange noise","Brakes","Engine warning light","Not sure"],towing:["Accident","Breakdown, can't drive","Stuck in mud or ditch","Not sure"],tyres:["Flat tyre, help me change it","Puncture repair","Need a new tyre","Not sure"],battery:["Car won't start, needs a jump","Battery keeps dying","Need a new battery","Not sure"],electrical:["Lights not working","Fuses or wiring","Battery light on or not charging","Not sure"],body:["Dent or scratch","Respray","Windscreen","Not sure"]};
 PROBLEMS.wrap=['Full car wrap','Partial wrap (roof, bonnet, mirrors)','Colour change','Matte or gloss finish','Window tint','Full respray','Panel touch-up','Scratch and dent repair','Polishing and buffing','Ceramic coating','Decals or business branding'];PROBLEMS.tuning=['ECU remap','Exhaust upgrade','Body kit (bumpers, spoiler, skirts)','Rims and tyres upgrade','Lowering or suspension','LED and headlight upgrade','Sound system','Interior (seats, steering, upholstery)','Turbo or intake'];
-const QUOTE_SVC=['wrap','tuning'];const BUDGETS=[['u10','Under 10k'],['10-30','10k–30k'],['30-80','30k–80k'],['80+','80k+']],WHENS=[['week','This week'],['month','This month'],['asking','Just asking']];const QDAYS=7;
+const QUOTE_SVC=[],BIG_SVC=['wrap','tuning'],QUICK_JOBS=['Window tint','Panel touch-up','Scratch and dent repair','Polishing and buffing','LED and headlight upgrade'];const needQ=(sv,p)=>BIG_SVC.includes(sv)&&!!p&&p!==OTHER&&!QUICK_JOBS.includes(p);const quickFirst=sv=>BIG_SVC.includes(sv)?PROBLEMS[sv].find(p=>QUICK_JOBS.includes(p)):PROBLEMS[sv][0];const BUDGETS=[['u10','Under 10k'],['10-30','10k–30k'],['30-80','30k–80k'],['80+','80k+']],WHENS=[['week','This week'],['month','This month'],['asking','Just asking']];const QDAYS=7;
 for(const k in PROBLEMS)if(!QUOTE_SVC.includes(k))PROBLEMS[k].push(OTHER);
 const SL={body:'Body & paint',mobile:'Mobile mechanic',...Object.fromEntries(SERVICES.map(s=>[s.k,s.l]))};
 const FLOW=['open','accepted','enroute','arrived','quoted','approved','completed','paid'];
@@ -592,6 +593,7 @@ function reqPhotoForm(s){return `<div><span class="f">Photo of the problem (opti
 const qAmt=q=>'KSh '+Number(q.price).toLocaleString('en-KE')+(q.priceTo?'–'+Number(q.priceTo).toLocaleString('en-KE'):'');
 function vQuoteReq(){const s=S.sel;s.items=s.items||[];const sv=SERVICES.find(x=>x.k===s.service);
  return `${head(sv?sv.l:'Get quotes','toMain','Get quotes')}<p class="mut" style="margin:6px 0 16px">Tell experts what you want. They send you prices, and you pick the best one. Nothing to pay now.</p>
+ <div class="card row" style="gap:12px;margin-bottom:16px;box-shadow:inset 0 0 0 1.5px var(--line)"><div style="flex:1"><b>A bigger job, so prices come first</b><div class="xs mut" style="margin-top:3px">Experts send prices for you to compare. Rather talk to one now?</div></div><button type="button" class="btn sm" data-a="connectNow" style="white-space:nowrap">Connect me now</button></div>
  <form id="fQReq" class="col">
  <div><span class="f">Service</span><div class="chips">${SERVICES.map(x=>`<button type="button" class="chip" data-a="selSvc" data-v="${x.k}" aria-pressed="${s.service===x.k}">${x.l}</button>`).join('')}</div></div>
  <div><span class="f">What do you want done? <span class="xs mut" style="font-weight:500">(choose one or more)</span></span><div class="chips">${PROBLEMS[s.service].map(p=>`<button type="button" class="chip" data-a="qItem" data-v="${esc(p)}" aria-pressed="${s.items.includes(p)}">${esc(p)}</button>`).join('')}</div>
@@ -620,12 +622,12 @@ function quoteCard(r){const q=r.myQuote,ed=S.qEdit===r.id||!q;return `<div class
  ${ed?`<form class="col fQS" data-id="${r.id}" style="gap:8px"><div class="grid2"><input name="price" class="in" inputmode="numeric" placeholder="Your price (KSh)" value="${q?q.price:''}"><input name="days" class="in" inputmode="numeric" placeholder="Days needed" value="${q?q.days:''}"></div><input name="note" class="in" maxlength="200" placeholder="What's included? e.g. 3M vinyl, 1-year warranty" value="${esc(q?.note||'')}"><button class="btn sm" type="submit">${q?'Update quote':'Send quote'}</button></form>`
  :`<div class="row sp" style="gap:8px"><b>Your quote: ${qAmt(q)} · ${q.days} day${q.days>1?'s':''}</b><span class="row" style="gap:6px"><button class="chip" data-a="qEdit" data-v="${r.id}">Change</button><button class="chip" data-a="qWithdraw" data-v="${r.id}">Withdraw</button></span></div>`}</div>`}
 function vRequest(){
- if(QUOTE_SVC.includes(S.sel.service))return vQuoteReq();
+ if(needQ(S.sel.service,S.sel.problem)&&!S.sel.connectNow){if(!(S.sel.items||[]).length)S.sel.items=[S.sel.problem];return vQuoteReq()}
  const s=S.sel,probs=PROBLEMS[s.service]||[];
  return `${head("What's wrong?",'toMain','Request help')}
  <form id="fReq" class="col" style="margin-top:16px">
  <div><span class="f">Service</span><div class="chips">${SERVICES.map(x=>`<button type="button" class="chip" data-a="selSvc" data-v="${x.k}" aria-pressed="${s.service===x.k}">${x.l}</button>`).join('')}</div></div>
- <div><span class="f">Problem</span><div class="grid2">${probs.map(p=>`<button type="button" class="tile" style="height:64px;justify-content:center;${s.problem===p?'box-shadow:inset 0 0 0 2px var(--blue);background:var(--tint)':''}" data-a="selProb" data-v="${esc(p)}" aria-pressed="${s.problem===p}">${p===OTHER?`<span class="row" style="gap:8px">${ic('plus',18,2.2)}Type my own</span>`:esc(p)}</button>`).join('')}</div>
+ <div><span class="f">Problem</span><div class="grid2">${probs.map(p=>`<button type="button" class="tile" style="min-height:64px;justify-content:center;${s.problem===p?'box-shadow:inset 0 0 0 2px var(--blue);background:var(--tint)':''}" data-a="selProb" data-v="${esc(p)}" aria-pressed="${s.problem===p}">${p===OTHER?`<span class="row" style="gap:8px">${ic('plus',18,2.2)}Type my own</span>`:`<span>${esc(p)}${needQ(s.service,p)?'<span class="qTag">Prices first</span>':''}</span>`}</button>`).join('')}</div>
  ${s.problem===OTHER?`<div style="margin-top:10px"><label class="f" for="cp">What's the problem?</label><input id="cp" class="in" data-s="custom" value="${esc(s.custom)}" placeholder="e.g. Car jerks when changing gears" maxlength="80" autofocus></div>`:''}</div>
  ${GEO.ok?`<div class="card row" style="gap:10px;${S.myLoc&&s.useGps!==false?'box-shadow:inset 0 0 0 2px var(--blue)':''}"><span class="ico">${ic('pin')}</span><div style="flex:1">${S.myLoc&&s.useGps!==false?`<div style="font-weight:600">Using your exact location</div><div class="xs mut">${S.myLoc.acc?`Accurate to about ${S.myLoc.acc} m · `:''}Nearest area: ${esc(nearestArea(llOf(S.myLoc)))}</div>`:`<div style="font-weight:600">${S.locDenied?'Location is blocked':'Share your exact location'}</div><div class="xs mut">${S.locDenied?'Allow location in browser settings, or pick your area below.':'So the expert finds you fast. Recommended.'}</div>`}</div>${S.myLoc&&s.useGps!==false?`<button type="button" class="link" data-a="gpsOff" style="font-size:14px">Don't use</button>`:`<button type="button" class="btn sm" data-a="gpsOn" style="padding:0 16px">Use GPS</button>`}</div>`:''}
  <div><label class="f" for="ar">${GEO.ok&&S.myLoc&&s.useGps!==false?'Area (from your GPS)':'Where are you?'}</label><select id="ar" class="in" data-s="area" required><option value="">Choose your area</option>${areaOpts(s.area)}</select></div>
@@ -1182,8 +1184,8 @@ async function act(a,v){
  case 'roam':S.form.roam=!S.form.roam;render();break;
  case 'tgTown':{const g=AREA_GROUPS.find(x=>x[1]===v);if(!g)break;const l=g[2].map(x=>x[0]),L=S.form.areas||(S.form.areas=[]),all=l.every(a=>L.includes(a));S.form.areas=all?L.filter(a=>!l.includes(a)):[...new Set([...L,...l])];S.openTown=v;render();break}
  case 'tg':{const[k,val]=v.split('|');const L=S.form[k]||(S.form[k]=[]);const i=L.indexOf(val);i<0?L.push(val):L.splice(i,1);render();break}
- case 'newReq':{const[sv,pp]=String(v).split('|');S.sel={service:sv,problem:pp==='jump'?PROBLEMS.battery[0]:PROBLEMS[sv][+pp||0]||PROBLEMS[sv][0],custom:'',area:(GEO.ok&&S.myLoc)?nearestArea(llOf(S.myLoc)):(S.sel.area||''),landmark:'',note:''};go('request');break}
- case 'selSvc':S.sel.service=v;S.sel.problem=PROBLEMS[v][0];S.sel.items=[];render();break;
+ case 'newReq':{const[sv,pp]=String(v).split('|');S.sel={service:sv,problem:pp==='jump'?PROBLEMS.battery[0]:pp?(PROBLEMS[sv][+pp]||PROBLEMS[sv][0]):quickFirst(sv),custom:'',area:(GEO.ok&&S.myLoc)?nearestArea(llOf(S.myLoc)):(S.sel.area||''),landmark:'',note:''};go('request');break}
+ case 'selSvc':S.sel.service=v;S.sel.problem=quickFirst(v);S.sel.items=[];S.sel.connectNow=false;render();break;
  case 'qItem':{const L=S.sel.items||(S.sel.items=[]);const i=L.indexOf(v);i<0?L.push(v):L.splice(i,1);render();break}
  case 'qSet':{const[k,val]=v.split('|');S.sel[k]=val;render();break}
  case 'qStart':{const r=S.reqs.find(x=>x.id===S.jobId);if(!r)break;if(!confirm('Start the work on '+r.problem+'?'))break;await upd(r.id,{status:'approved'});toast('Work started. Mark it done when finished.');break}
@@ -1191,7 +1193,8 @@ async function act(a,v){
  case 'qWithdraw':{if(!confirm('Withdraw your quote?'))return;try{await GF_LIVE.quote({id:v,withdraw:true});toast('Quote withdrawn')}catch(e){toast(e.message||'Could not withdraw')}break}
  case 'qAccept':{const r=S.reqs.find(x=>x.id===S.jobId);const q=r&&(r.quotes||[]).find(x=>x.pid===v);if(!q)return;if(!confirm('Accept '+q.pname+'\'s quote of '+qAmt(q)+'? The other experts will be told the job is taken.'))return;try{await GF_LIVE.quoteAccept(r.id,v);toast('Quote accepted. '+q.pname.split(' ')[0]+' will contact you.')}catch(e){toast(e.message||'Could not accept')}break}
  case 'selRad':S.sel.radius=+v;render();break;
- case 'selProb':S.sel.problem=v;render();if(v===OTHER){const c=$('#cp');if(c)c.focus()}break;
+ case 'connectNow':S.sel.connectNow=true;if(!S.sel.problem||!PROBLEMS[S.sel.service].includes(S.sel.problem))S.sel.problem=(S.sel.items||[])[0]||PROBLEMS[S.sel.service][0];render();scrollTo(0,0);break;
+ case 'selProb':S.sel.problem=v;S.sel.items=[];S.sel.connectNow=false;render();if(v===OTHER){const c=$('#cp');if(c)c.focus()}break;
  case 'openJob':S.jobId=v;S.cc=null;S.moveEdit=false;S.dispute=false;S.stars=0;S.rv='';go('job');break;
  case 'openPJob':S.jobId=v;S.cc=null;S.q=[{l:'',a:''}];S.qnote='';go('pjob');break;
  case 'expand':if(r){await upd(r.id,{radius:+v});toast(`Now searching within ${v} km`)}break;
@@ -1387,7 +1390,7 @@ setInterval(()=>{shareLoc(false);if(S.me&&['job','pjob','main'].includes(S.view)
 <style>.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:30;width:min(408px,calc(100% - 32px));background:#0E1116;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 24px rgba(11,26,94,.35);font:600 14px Inter,system-ui,sans-serif}.updbar button{margin-left:auto;border:0;border-radius:14px;background:#F46A25;color:#fff;font:700 14px Inter,system-ui,sans-serif;height:40px;padding:0 16px}</style>
 <script>
 /* Keeps the installed app up to date: checks for a new version when the app is opened or brought back, and every few minutes. */
-(function(){var BUILD="3737fdd9f4cf",shown=false;
+(function(){var BUILD="8145e7d91cf7",shown=false;
 function busy(){var a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
 function apply(){try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()})}catch(e){}location.reload()}
 function offer(){if(shown)return;shown=true;var d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');d.innerHTML='<span>A new version of GariFix is ready.</span><button type="button">Update</button>';d.querySelector('button').onclick=apply;document.body.appendChild(d)}
